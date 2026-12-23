@@ -1,6 +1,7 @@
 package com.example.organization;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -45,7 +46,7 @@ public class Employee {
         this.email = email;
         this.department = department;
         this.position = position;
-        this.createdAt = Instant.now();
+        this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         this.status = Status.ACTIVE;
     }
 

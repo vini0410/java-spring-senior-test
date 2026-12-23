@@ -61,13 +61,15 @@ class OrganizationIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
                 .andReturn().getResponse().getContentAsString();
-        long id = json.readTree(response).get("id").asLong();
+        JsonNode created = json.readTree(response);
+        long id = created.get("id").asLong();
         create("/employees", employee("Bia", "bia@example.com", technology, position));
 
         mvc.perform(get("/employees")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)));
         mvc.perform(get("/employees/search").param("department", "rh"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].name").value("Ana"));
+                .andExpect(jsonPath("$[0].name").value("Ana"))
+                .andExpect(jsonPath("$[0].createdAt").value(created.get("createdAt").asText()));
         mvc.perform(get("/employees/search").param("department", "Financeiro"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
         verify(listener, timeout(5000).times(2)).onEmployeeCreated(any(EmployeeCreatedEvent.class));
