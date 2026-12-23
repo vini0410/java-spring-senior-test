@@ -1,7 +1,8 @@
-package com.example.organization;
+package com.senior.interfaces.rest.v1;
 
 import java.util.List;
 
+import com.senior.application.employee.OrganizationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -23,14 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class OrganizationController {
     private final OrganizationService service;
-    private final DepartmentRepository departments;
-    private final PositionRepository positions;
 
-    OrganizationController(OrganizationService service, DepartmentRepository departments,
-                           PositionRepository positions) {
+    OrganizationController(OrganizationService service) {
         this.service = service;
-        this.departments = departments;
-        this.positions = positions;
     }
 
     record EmployeeRequest(@NotBlank @Size(max = 255) String name,
@@ -65,15 +61,15 @@ class OrganizationController {
     }
 
     @PostMapping("/departments")
-    ResponseEntity<Department> createDepartment(@Valid @RequestBody DepartmentRequest request) {
+    ResponseEntity<OrganizationService.DepartmentView> createDepartment(@Valid @RequestBody DepartmentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(departments.save(new Department(request.name(), request.costCenterCode())));
+                .body(service.createDepartment(request.name(), request.costCenterCode()));
     }
 
     @PostMapping("/positions")
-    ResponseEntity<Position> createPosition(@Valid @RequestBody PositionRequest request) {
+    ResponseEntity<OrganizationService.PositionView> createPosition(@Valid @RequestBody PositionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(positions.save(new Position(request.title(), request.level())));
+                .body(service.createPosition(request.title(), request.level()));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

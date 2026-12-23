@@ -1,4 +1,4 @@
-package com.example.organization;
+package com.senior.infrastructure.persistence.jpa;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -41,7 +41,7 @@ public class Employee {
 
     protected Employee() {}
 
-    Employee(String name, String email, Department department, Position position) {
+    public Employee(String name, String email, Department department, Position position) {
         this.name = name;
         this.email = email;
         this.department = department;

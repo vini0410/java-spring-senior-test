@@ -1,4 +1,4 @@
-package com.example.organization;
+package com.senior.infrastructure.persistence.jpa;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -18,7 +18,7 @@ public class Department {
 
     protected Department() {}
 
-    Department(String name, String costCenterCode) {
+    public Department(String name, String costCenterCode) {
         this.name = name;
         this.costCenterCode = costCenterCode;
     }

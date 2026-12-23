@@ -1,4 +1,4 @@
-package com.example.organization;
+package com.senior;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,6 +13,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.senior.application.employee.OrganizationService;
+import com.senior.domain.employee.EmployeeCreatedEvent;
+import com.senior.infrastructure.events.consumer.EmployeeEventListener;
+import com.senior.infrastructure.persistence.jpa.Department;
+import com.senior.infrastructure.persistence.jpa.DepartmentRepository;
+import com.senior.infrastructure.persistence.jpa.EmployeeRepository;
+import com.senior.infrastructure.persistence.jpa.Position;
+import com.senior.infrastructure.persistence.jpa.PositionRepository;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +49,24 @@ class OrganizationIntegrationTest {
         employees.deleteAll();
         departments.deleteAll();
         positions.deleteAll();
+    }
+
+    @Test
+    void createsDepartmentAndPositionWithUnchangedResponseFields() throws Exception {
+        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"RH\",\"costCenterCode\":\"100\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.name").value("RH"))
+                .andExpect(jsonPath("$.costCenterCode").value("100"))
+                .andExpect(jsonPath("$.*", hasSize(3)));
+        mvc.perform(post("/positions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Analista\",\"level\":\"Sênior\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.title").value("Analista"))
+                .andExpect(jsonPath("$.level").value("Sênior"))
+                .andExpect(jsonPath("$.*", hasSize(3)));
     }
 
     @Test
@@ -124,6 +151,7 @@ class OrganizationIntegrationTest {
     }
 
     private String employee(String name, String email, long department, long position) throws Exception {
-        return json.writeValueAsString(new OrganizationController.EmployeeRequest(name, email, department, position));
+        return json.writeValueAsString(Map.of("name", name, "email", email,
+                "departmentId", department, "positionId", position));
     }
 }

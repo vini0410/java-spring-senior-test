@@ -1,4 +1,4 @@
-package com.example.organization;
+package com.senior.infrastructure.persistence.jpa;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,7 +18,7 @@ public class Position {
 
     protected Position() {}
 
-    Position(String title, String level) {
+    public Position(String title, String level) {
         this.title = title;
         this.level = level;
     }

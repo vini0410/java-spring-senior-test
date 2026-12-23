@@ -1,8 +1,15 @@
-package com.example.organization;
+package com.senior.application.employee;
 
 import java.time.Instant;
 import java.util.List;
 
+import com.senior.domain.employee.EmployeeCreatedEvent;
+import com.senior.infrastructure.persistence.jpa.Department;
+import com.senior.infrastructure.persistence.jpa.DepartmentRepository;
+import com.senior.infrastructure.persistence.jpa.Employee;
+import com.senior.infrastructure.persistence.jpa.EmployeeRepository;
+import com.senior.infrastructure.persistence.jpa.Position;
+import com.senior.infrastructure.persistence.jpa.PositionRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -10,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-class OrganizationService {
+public class OrganizationService {
     private final EmployeeRepository employees;
     private final DepartmentRepository departments;
     private final PositionRepository positions;
@@ -24,13 +31,28 @@ class OrganizationService {
         this.events = events;
     }
 
-    record EmployeeView(Long id, String name, String email, Long departmentId, Long positionId,
-                        Instant createdAt, Employee.Status status) {
+    public record EmployeeView(Long id, String name, String email, Long departmentId, Long positionId,
+                               Instant createdAt, String status) {
         static EmployeeView from(Employee employee) {
             return new EmployeeView(employee.getId(), employee.getName(), employee.getEmail(),
                     employee.getDepartment().getId(), employee.getPosition().getId(),
-                    employee.getCreatedAt(), employee.getStatus());
+                    employee.getCreatedAt(), employee.getStatus().name());
         }
+    }
+
+    public record DepartmentView(Long id, String name, String costCenterCode) {}
+    public record PositionView(Long id, String title, String level) {}
+
+    @Transactional
+    public DepartmentView createDepartment(String name, String costCenterCode) {
+        Department department = departments.save(new Department(name, costCenterCode));
+        return new DepartmentView(department.getId(), department.getName(), department.getCostCenterCode());
+    }
+
+    @Transactional
+    public PositionView createPosition(String title, String level) {
+        Position position = positions.save(new Position(title, level));
+        return new PositionView(position.getId(), position.getTitle(), position.getLevel());
     }
 
     @Transactional(readOnly = true)

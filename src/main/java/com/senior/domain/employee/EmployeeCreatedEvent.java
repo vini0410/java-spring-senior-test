@@ -1,4 +1,4 @@
-package com.example.organization;
+package com.senior.domain.employee;
 
 import java.time.Instant;
 
