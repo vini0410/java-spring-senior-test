@@ -1,0 +1,127 @@
+package com.example.organization;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class OrganizationIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired EmployeeRepository employees;
+    @Autowired DepartmentRepository departments;
+    @Autowired PositionRepository positions;
+    @Autowired OrganizationService service;
+    @Autowired TransactionTemplate transactions;
+    @SpyBean EmployeeEventListener listener;
+
+    @BeforeEach
+    void clean() {
+        employees.deleteAll();
+        departments.deleteAll();
+        positions.deleteAll();
+    }
+
+    @Test
+    void createsSearchesListsAndDeletesEmployees() throws Exception {
+        long rh = create("/departments", """
+                {"name":"RH","costCenterCode":"100"}
+                """);
+        long technology = create("/departments", """
+                {"name":"Tecnologia","costCenterCode":"200"}
+                """);
+        long position = create("/positions", """
+                {"title":"Analista","level":"Sênior"}
+                """);
+        String response = mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+                        .content(employee("Ana", "ana@example.com", rh, position)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.departmentId").value(rh))
+                .andExpect(jsonPath("$.positionId").value(position))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        long id = json.readTree(response).get("id").asLong();
+        create("/employees", employee("Bia", "bia@example.com", technology, position));
+
+        mvc.perform(get("/employees")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)));
+        mvc.perform(get("/employees/search").param("department", "rh"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].name").value("Ana"));
+        mvc.perform(get("/employees/search").param("department", "Financeiro"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+        verify(listener, timeout(5000).times(2)).onEmployeeCreated(any(EmployeeCreatedEvent.class));
+        mvc.perform(delete("/employees/{id}", id)).andExpect(status().isNoContent());
+        mvc.perform(delete("/employees/{id}", id)).andExpect(status().isNotFound());
+        mvc.perform(get("/employees")).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void rejectsInvalidInputMissingReferencesAndDuplicateEmail() throws Exception {
+        long department = create("/departments", """
+                {"name":"RH","costCenterCode":"100"}
+                """);
+        long position = create("/positions", """
+                {"title":"Analista","level":"Pleno"}
+                """);
+        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\" \",\"costCenterCode\":\"100\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/positions").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Analista\",\"level\":\"\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+                .content(employee("Ana", "invalid", department, position))).andExpect(status().isBadRequest());
+        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+                .content(employee("Ana", "ana@example.com", 999999, position))).andExpect(status().isNotFound());
+        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+                .content(employee("Ana", "ana@example.com", department, 999999))).andExpect(status().isNotFound());
+        create("/employees", employee("Ana", "ana@example.com", department, position));
+        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+                .content(employee("Ana", "ana@example.com", department, position))).andExpect(status().isConflict());
+        mvc.perform(get("/employees/search")).andExpect(status().isBadRequest());
+        mvc.perform(get("/employees")).andExpect(jsonPath("$", hasSize(1)));
+        verify(listener, timeout(5000).times(1)).onEmployeeCreated(any(EmployeeCreatedEvent.class));
+    }
+
+    @Test
+    void doesNotDeliverEventWhenTransactionRollsBack() {
+        Department department = departments.save(new Department("RH", "100"));
+        Position position = positions.save(new Position("Analista", "Junior"));
+        transactions.executeWithoutResult(transaction -> {
+            service.createEmployee("Ana", "ana@example.com", department.getId(), position.getId());
+            transaction.setRollbackOnly();
+        });
+        verify(listener, after(300).never()).onEmployeeCreated(any(EmployeeCreatedEvent.class));
+        org.assertj.core.api.Assertions.assertThat(employees.count()).isZero();
+    }
+
+    private long create(String path, String content) throws Exception {
+        String response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(content))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        JsonNode node = json.readTree(response);
+        return node.get("id").asLong();
+    }
+
+    private String employee(String name, String email, long department, long position) throws Exception {
+        return json.writeValueAsString(new OrganizationController.EmployeeRequest(name, email, department, position));
+    }
+}
