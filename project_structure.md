@@ -52,10 +52,15 @@ mudança de status.
 
 ## 3. Estrutura alvo do código
 
+O pacote base definitivo deve ser `com.senior`, usando `src/main/java/com/senior/*`.
+Na reorganização futura, remover `com.example.organization` e mover as classes
+para os pacotes sob `com.senior`. Esta é apenas uma regra documentada: não fazer
+essa migração até que seja solicitada explicitamente.
+
 Evoluir gradualmente para camadas explícitas, organizadas por contexto:
 
 ```text
-src/main/java/<package>/
+src/main/java/com/senior/
 ├── domain/
 │   ├── employee/
 │   ├── department/
