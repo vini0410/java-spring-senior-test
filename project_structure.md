@@ -17,15 +17,16 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 ```text
 .
 ├── .github/
-│   └── skills/revisao-documentacao/SKILL.md
+│   └── skills/               # revisão de documentação e testes de endpoints
 ├── AGENTS.md
 ├── AI_USAGE.md
 ├── README.md
+├── employee.http             # requisições manuais de colaboradores
 ├── pom.xml
 ├── project_structure.md
 ├── docs/
 │   ├── agent-kit/            # catálogo e cenários de avaliação de skills
-│   ├── adr/                  # vazio; .gitkeep apenas
+│   ├── adr/                  # decisões arquiteturais confirmadas
 │   ├── prd.md                # rascunho inicial
 │   └── spec.md               # desenho alvo e pendências
 └── src/
@@ -99,8 +100,9 @@ serviço e retorna representações, sem expor entidades JPA. O caminho Java
 `rest/v1` organiza o código e não altera as rotas HTTP existentes.
 
 Destino das migrations: `src/main/resources/db/migration/`. PostgreSQL é alvo
-para persistência durável; H2 pode permanecer para inicialização local. A escolha
-de Flyway ou Liquibase ainda precisa de ADR.
+para persistência durável; H2 pode permanecer para inicialização local. Flyway foi
+escolhido no [ADR 0001](docs/adr/0001-migrations-flyway.md), mas ainda não foi
+implementado.
 
 ## 4. Domínio e API requeridos
 
@@ -166,8 +168,8 @@ preservar invariantes do projeto. Evitar skills tão pequenas que apenas
 reexpressem uma regra, ou tão amplas que tentem substituir a especificação e a
 revisão humana.
 
-Existe a skill `revisao-documentacao`, descrita no catálogo. Recortes adicionais
-propostos para avaliação, ainda não implementados:
+Existem as skills `revisao-documentacao` e `testes-endpoints`, descritas no
+catálogo. Recortes adicionais propostos para avaliação, ainda não implementados:
 
 1. `spec-and-adr`: transformar requisitos em PRD/spec/ADR coerentes.
 2. `domain-modeling`: modelar invariantes, agregados e value objects sem
@@ -232,8 +234,8 @@ daquela decisão.
 Antes de trabalhar, confirme branch, diretório e `git status`. Preserve alterações
 locais existentes e limite o escopo do commit aos arquivos da tarefa. Leia
 `docs/prd.md`, `docs/spec.md` e `AI_USAGE.md`. Os documentos atuais são rascunhos;
-`docs/adr/` está intencionalmente sem decisões. O catálogo e os cenários da
-primeira skill estão em `docs/agent-kit/`; `docs/ai-sessions/` ainda não existe.
+`docs/adr/` registra a escolha de Flyway. O catálogo e os cenários das skills
+estão em `docs/agent-kit/`; `docs/ai-sessions/` ainda não existe.
 
 Não caracterizar o serviço por contextos externos ao produto. Descrever
 decisões, requisitos e critérios como os de um serviço destinado a produção.

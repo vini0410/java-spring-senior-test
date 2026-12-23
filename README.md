@@ -14,7 +14,8 @@ Spring e exceções HTTP; portas e adaptadores estão pendentes. Veja
 [`project_structure.md`](project_structure.md) e [`docs/spec.md`](docs/spec.md).
 
 Docker Compose, Swagger/OpenAPI, migrations e histórico durável ainda não foram
-implementados. O [plano incremental](docs/spec.md#10-plano-proposto-de-desenvolvimento-incremental)
+implementados. Flyway foi escolhido para as migrations futuras; veja o
+[ADR 0001](docs/adr/0001-migrations-flyway.md). O [plano incremental](docs/spec.md#10-plano-proposto-de-desenvolvimento-incremental)
 e o [catálogo de skills](docs/agent-kit/skills-catalog.md) descrevem os próximos
 passos; veja o [diário de uso de IA](AI_USAGE.md) para decisões e verificações.
 
@@ -28,8 +29,9 @@ export SPRING_DATASOURCE_PASSWORD='<senha>'
 mvn spring-boot:run
 ```
 
-O perfil de produção usa `ddl-auto=update`; em produção real, gerencie a evolução
-do esquema com migrações controladas.
+O perfil `prod` ainda usa `ddl-auto=update` e não está pronto para produção real.
+Antes desse uso, implemente migrations controladas e desative a evolução automática
+do esquema.
 
 ## API
 
@@ -46,6 +48,12 @@ filtra pelo nome exato do departamento, sem distinguir maiúsculas de minúscula
 O colaborador criado recebe `createdAt` e status `ACTIVE`. `DELETE /employees/{id}`
 remove o colaborador e retorna `204`. Dados inválidos retornam `400`, referências ou
 colaboradores inexistentes retornam `404` e e-mail duplicado retorna `409`.
+
+O arquivo [`employee.http`](employee.http) contém requisições manuais para os
+endpoints de colaboradores e os cadastros necessários. No REST Client do VS Code,
+execute os blocos em ordem: os IDs vêm das respostas dos cadastros anteriores.
+Use um ambiente local isolado e confirme o ID antes de excluir. As requisições
+criam dados e fazem exclusão física.
 
 Após o commit da criação, um `EmployeeCreatedEvent` é entregue assincronamente a
 listeners Spring; o listener incluído registra o ID do colaborador. A entrega é
@@ -141,8 +149,8 @@ A arquitetura deve aplicar DDD, Clean ou Hexagonal Architecture e separar
 `domain`, `application`, `infrastructure` e `interfaces`. As regras de domínio
 não devem depender de frameworks. A persistência deve usar JPA; PostgreSQL é a
 opção preferida para uso real e H2 é aceitável para testes e desenvolvimento
-local. Migrations com Flyway ou Liquibase são obrigatórias, com scripts
-versionados em `src/main/resources/db/migration/`.
+local. Migrations são obrigatórias, com scripts versionados em
+`src/main/resources/db/migration/`; o projeto escolheu Flyway.
 
 São obrigatórios testes unitários de domínio e aplicação com alta cobertura,
 testes de integração com banco, e testes de publicação e consumo de eventos.

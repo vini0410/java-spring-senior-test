@@ -254,3 +254,92 @@ antes de virarem comportamento.
   e o índice existentes foram preservados.
 - As regras são instruções, não salvaguardas técnicas: hooks, CI e proteção de
   branch não foram implementados nesta etapa.
+
+## 14. Planejamento do primeiro fluxo — 2026-12-23
+
+- A pessoa responsável autorizou o commit da documentação existente; o commit
+  `6397bab` contém os documentos e a skill, sem incluir o arquivo de requisitos
+  local. Nenhum merge foi feito.
+- Foi detalhado em `docs/spec.md` um plano proposto para cadastro de departamento,
+  incluindo contrato do baseline, etapas, testes, dependências e limites. Naquela
+  etapa a escolha de migrations e as demais decisões estavam pendentes.
+- O plano é uma alteração documental posterior ao commit. Nenhuma implementação
+  de fluxo foi iniciada nem foram executados novos testes de aplicação nesta etapa.
+
+## 15. Estratégia de banco e migrations — 2026-12-23
+
+- A pessoa responsável definiu testes com H2 durante o desenvolvimento e, na V1,
+  validação do perfil `prod` contra um PostgreSQL local, sem uso de produção
+  real. O objetivo é ter migrations controladas em vez de `ddl-auto=update`
+  em produção.
+- O plano em `docs/spec.md` foi ajustado. A ferramenta de migrations estava em
+  aberto naquela etapa; nenhuma configuração de banco foi alterada e a
+  configuração atual de `prod` ainda usa `ddl-auto=update`.
+
+## 16. Flyway e testes de endpoints — 2026-12-23
+
+- A pessoa responsável escolheu Flyway para migrations futuras; a decisão e
+  alternativas estão no `docs/adr/0001-migrations-flyway.md`. Dependências,
+  scripts e alterações de configuração não foram implementados nesta etapa.
+- Foi criada a skill `testes-endpoints` para mapear rotas, rastrear regras,
+  verificar cenários e comparar comportamento anterior e novo em mudanças.
+  Seus limites, alternativas e relação com a revisão documental constam do
+  `SKILL.md` e do catálogo; cenários estão em
+  `docs/agent-kit/testes-endpoints-avaliacao.md`.
+- O baseline foi mapeado manualmente e executado com perfil `local`, datasource
+  H2 em memória isolado e `mvn verify`: quatro testes passaram. Os seis endpoints
+  têm cenários exercitados; isso não comprova todos os limites nem regras ainda
+  não implementadas. A comparação de regra alterada e a invocação formal da
+  skill ainda não foram avaliadas. PostgreSQL e migrations não foram testados.
+- Uma verificação inicial de formato exigiu newline final de todos os documentos
+  e falhou no README; foi confirmado que a ausência já existia no commit anterior.
+  A verificação foi ajustada para não impor essa condição preexistente.
+
+## 17. Requisições manuais de colaboradores — 2026-12-23
+
+- Foi criado `employee.http` com os quatro endpoints existentes de colaboradores,
+  cenários de erro e cadastros prévios de departamento e cargo. O README e o
+  mapa do projeto foram atualizados. Naquela etapa, o arquivo orientava copiar
+  os IDs retornados e alertava sobre a exclusão física em ambiente local isolado.
+- Os dez blocos do arquivo foram executados por um script temporário contra o
+  jar existente, em instância própria com porta aleatória e H2 em memória
+  isolado. Os status esperados foram confirmados, assim como o status `ACTIVE`
+  e a presença do colaborador na listagem e na busca. A instância foi encerrada.
+- O script interpretou as requisições e substituiu os IDs; não foi testado um
+  cliente `.http` específico. Não houve novo commit nem teste de PostgreSQL.
+
+## 18. Referências às respostas no arquivo HTTP — 2026-12-23
+
+- A pedido da pessoa responsável, os IDs em `employee.http` passaram a usar
+  referências diretas às respostas dos cadastros nomeados, na sintaxe do REST
+  Client do VS Code. O README foi atualizado para explicar a ordem de execução
+  e o cuidado ao excluir dados. A documentação da extensão foi consultada para
+  conferir a sintaxe; a extensão em si não foi executada nesta etapa.
+- Um script temporário interpretou as referências e executou os dez blocos
+  contra uma instância própria com H2 isolado; os status esperados passaram.
+  A instância foi encerrada após a verificação.
+
+## 19. Roteiros manuais na skill de endpoints — 2026-12-23
+
+- A pedido da pessoa responsável, a skill `testes-endpoints` passou a orientar a
+  criação e atualização dos arquivos `.http` do escopo, com pré-requisitos,
+  referências às respostas, efeitos e resultados esperados. O catálogo e os
+  cenários de avaliação foram atualizados.
+- A manutenção é feita junto à verificação de endpoints porque executar a suíte
+  isoladamente não atualiza roteiros manuais. A revisão documental continua
+  separada, e os roteiros não substituem testes automatizados.
+- Os novos cenários de avaliação da skill não foram executados nesta etapa; a
+  alteração das instruções não comprova sua eficácia nem execução na extensão.
+  `copilot skill list --json` identificou a skill atualizada como habilitada.
+
+## 20. Revisão documental antes do commit — 2026-12-23
+
+- A ferramenta de invocação não encontrou `revisao-documentacao` nesta sessão;
+  seu procedimento foi aplicado manualmente às alterações locais. Foram
+  confrontados contratos, configuração, testes, roteiros manuais e documentação.
+- Foram esclarecidos o status dos ADRs na spec e o fato de o perfil `prod`
+  atual não estar pronto para produção real. A revisão não comprova os cenários
+  de avaliação das skills, migrations ou execução no REST Client.
+- O relatório existente do Maven registra quatro testes aprovados em H2; não
+  houve nova execução da suíte nesta etapa documental. Os links locais dos
+  documentos revisados e `git diff --check` passaram.
