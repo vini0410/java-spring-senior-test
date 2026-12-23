@@ -1,0 +1,88 @@
+# PRD — Serviço de Estrutura Organizacional
+
+**Status:** rascunho inicial
+**Data:** 2026-12-23
+
+## 1. Contexto e objetivo
+
+O serviço fornece ao time de Gente & Gestão uma API para administrar colaboradores
+e a estrutura organizacional, com histórico auditável e publicação assíncrona de
+eventos. Deve permitir integrações futuras sem acoplar as regras de negócio a um
+banco de dados, framework ou broker específico.
+
+## 2. Usuários e sistemas envolvidos
+
+- Sistemas internos autorizados que consultam ou atualizam dados organizacionais.
+- Processos e consumidores internos que recebem mudanças de colaboradores.
+- Operadores responsáveis por executar e observar o serviço.
+
+Autenticação, autorização e identidade do ator ainda precisam ser especificadas
+antes de expor a API fora de um ambiente controlado.
+
+## 3. Escopo funcional
+
+### Entidades
+
+- **Colaborador:** identificador, nome, e-mail, departamento, cargo, data de
+  criação e status.
+- **Departamento:** identificador, nome e código do centro de custo.
+- **Cargo:** identificador, título e nível.
+
+### Capacidades
+
+1. Criar e listar colaboradores.
+2. Pesquisar colaboradores pelo departamento.
+3. Remover ou inativar um colaborador conforme a decisão de ciclo de vida ainda
+   pendente.
+4. Cadastrar departamentos e cargos.
+5. Publicar `EmployeeCreatedEvent` ao criar um colaborador e
+   `EmployeeStatusChangedEvent` ao alterar seu status.
+6. Processar eventos para produzir logs operacionais e um histórico durável de
+   mudanças do colaborador.
+
+### API requerida
+
+| Método | Rota | Resultado esperado |
+| --- | --- | --- |
+| `GET` | `/employees` | Lista colaboradores |
+| `POST` | `/employees` | Cria colaborador |
+| `DELETE` | `/employees/{id}` | Remove/inativa; semântica a confirmar |
+| `GET` | `/employees/search?department=RH` | Pesquisa por departamento |
+| `POST` | `/departments` | Cria departamento |
+| `POST` | `/positions` | Cria cargo |
+
+## 4. Requisitos de qualidade
+
+- Regras de negócio independentes de Spring e persistência.
+- Persistência JPA com PostgreSQL como configuração apropriada para produção;
+  H2 pode facilitar execução local.
+- Evolução de esquema por migrations versionadas.
+- Eventos processados assincronamente, com histórico consultável e tolerância a
+  reentrega.
+- Testes unitários de domínio e aplicação, integração com banco e verificação de
+  publicação/consumo de eventos. Cobertura sugerida: pelo menos 80%.
+- Execução local e por Docker Compose, incluindo PostgreSQL.
+- Documentação da API, incluindo Swagger/OpenAPI, e instruções de operação.
+- Minimização e proteção de dados pessoais em logs, exemplos, documentação e
+  contexto fornecido a agentes.
+
+## 5. Critérios de aceite iniciais
+
+- Requisições inválidas são rejeitadas com resposta apropriada e não alteram
+  dados.
+- Referências inexistentes não criam colaboradores órfãos.
+- A busca filtra colaboradores pelo departamento com a semântica documentada.
+- Criação e alteração de status produzem eventos após a confirmação da mudança.
+- O histórico permite identificar o evento sem duplicá-lo em caso de reentrega.
+- Migrations criam e atualizam as estruturas necessárias sem depender de
+  `ddl-auto=update` em produção.
+- O serviço pode ser iniciado conforme as instruções documentadas.
+
+## 6. Fora do escopo inicial / pendências
+
+- Autenticação, autorização e identidade do ator: definir antes de qualquer
+  exposição externa.
+- Retenção legal do histórico, política de anonimização e prazo de retenção.
+- Regras de alteração/exclusão de departamento e cargo.
+- Semântica definitiva de `DELETE /employees/{id}` e transições de status.
+- Garantia operacional de entrega, retries e alertas de eventos.

@@ -1,0 +1,225 @@
+# Estrutura e regras do projeto
+
+**Atualizado:** 2026-12-23
+**Uso:** ponto de entrada para pessoas e agentes que retomem o trabalho.
+
+## 1. Objetivo do serviço
+
+Serviço Java/Spring Boot para gerenciar colaboradores, departamentos e cargos,
+publicar eventos assíncronos de mudanças e manter histórico auditável. As regras
+de negócio devem permanecer independentes de Spring, JPA e do broker escolhido.
+
+Leia este documento junto com `docs/prd.md`, `docs/spec.md` e `AI_USAGE.md`.
+Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
+
+## 2. Estado atual do repositório
+
+```text
+.
+├── AI_USAGE.md
+├── README.md
+├── pom.xml
+├── project_structure.md
+├── docs/
+│   ├── adr/                  # vazio; .gitkeep apenas
+│   ├── prd.md                # rascunho inicial
+│   └── spec.md               # desenho alvo e pendências
+└── src/
+    ├── main/
+    │   ├── java/com/example/organization/
+    │   │   ├── Department.java
+    │   │   ├── Employee.java
+    │   │   ├── EmployeeCreatedEvent.java
+    │   │   ├── EmployeeEventListener.java
+    │   │   ├── OrganizationApplication.java
+    │   │   ├── OrganizationController.java
+    │   │   ├── OrganizationService.java
+    │   │   └── Position.java
+    │   └── resources/
+    │       ├── application.properties
+    │       ├── application-local.properties
+    │       └── application-prod.properties
+    └── test/java/com/example/organization/
+        └── OrganizationIntegrationTest.java
+```
+
+O código atual é um baseline Spring Boot compilável e funcional, ainda agrupado
+em um pacote e sem separação hexagonal. O perfil local usa H2; o perfil de
+produção configura PostgreSQL e `ddl-auto=update`. Hoje `DELETE` remove o
+registro fisicamente, e o listener de `EmployeeCreatedEvent` apenas registra
+um log. Ainda não há migrations, outbox, histórico persistido nem evento de
+mudança de status.
+
+## 3. Estrutura alvo do código
+
+Evoluir gradualmente para camadas explícitas, organizadas por contexto:
+
+```text
+src/main/java/<package>/
+├── domain/
+│   ├── employee/
+│   ├── department/
+│   ├── position/
+│   └── audit/
+├── application/
+│   ├── port/in/
+│   ├── port/out/
+│   └── employee/
+├── infrastructure/
+│   ├── persistence/jpa/
+│   ├── persistence/migration/
+│   ├── events/outbox/
+│   ├── events/consumer/
+│   └── configuration/
+└── interfaces/
+    └── rest/v1/
+```
+
+- `domain`: agregados, entidades, value objects, invariantes e eventos de
+  domínio; não depende de frameworks.
+- `application`: casos de uso e portas de entrada/saída; coordena transações sem
+  conhecer detalhes de infraestrutura.
+- `infrastructure`: adaptadores JPA, migrations, outbox, mensageria e
+  configurações técnicas.
+- `interfaces`: controllers, DTOs, validação de transporte e mapeamento HTTP.
+- Entidades JPA não são contratos públicos da API.
+
+Destino das migrations: `src/main/resources/db/migration/`. PostgreSQL é alvo
+para persistência durável; H2 pode permanecer para inicialização local. A escolha
+de Flyway ou Liquibase ainda precisa de ADR.
+
+## 4. Domínio e API requeridos
+
+### Entidades
+
+- `Employee`: `id`, `name`, `email`, `departmentId`, `positionId`, `createdAt`,
+  `status`.
+- `Department`: `id`, `name`, `costCenterCode`.
+- `Position`: `id`, `title`, `level`.
+
+### Rotas
+
+- `GET /employees`
+- `POST /employees`
+- `DELETE /employees/{id}`
+- `GET /employees/search?department=RH`
+- `POST /departments`
+- `POST /positions`
+
+### Regras de negócio e eventos
+
+- Novos colaboradores começam em `ACTIVE`.
+- Criação publica `EmployeeCreatedEvent`.
+- Mudança de status publica `EmployeeStatusChangedEvent`, com status anterior e
+  novo status.
+- Consumidores devem gerar logs e atualizar um histórico durável, sem duplicar
+  registros em caso de reentrega.
+- Recomendação em análise: gravar outbox na mesma transação da mudança e
+  processá-la de forma assíncrona.
+- Não decidir sem confirmação a semântica de `DELETE`, as transições de status,
+  a retenção de histórico, a busca parcial/exata ou a política de e-mail único.
+  Essas pendências estão detalhadas em `docs/spec.md`.
+
+## 5. Documentação
+
+- `docs/prd.md`: objetivo, usuários, capacidades, critérios de aceite e limites
+  de produto.
+- `docs/spec.md`: arquitetura, domínio, fluxo de eventos, persistência,
+  verificações e decisões abertas.
+- `docs/adr/`: decisões arquiteturais confirmadas; registrar alternativas,
+  contexto e consequências. Não criar ADR para uma proposta ainda não aprovada.
+- `AI_USAGE.md`: registro factual do uso de agentes, decisões, intervenções,
+  prompts, verificações, limites e métricas conhecidas.
+- `docs/agent-kit/` e `docs/ai-sessions/`: diretórios planejados para catálogo,
+  salvaguardas, avaliações de skills e sessões exportadas sanitizadas; ainda
+  não criados.
+- `README.md`: manter arquitetura, build, execução local/Docker, API, Swagger,
+  banco padrão, eventos, skills e link para `AI_USAGE.md` atualizados.
+
+Não duplicar em vários documentos a mesma decisão normativa: manter requisitos
+no PRD, comportamento e critérios técnicos na spec, decisão aprovada no ADR e
+histórico de trabalho em `AI_USAGE.md`.
+
+## 6. Criação e evolução das skills
+
+As skills ainda não existem. Local proposto:
+
+```text
+.github/skills/<skill-name>/SKILL.md
+```
+
+Criar uma skill quando houver um fluxo recorrente e delimitado que precise
+preservar invariantes do projeto. Evitar skills tão pequenas que apenas
+reexpressem uma regra, ou tão amplas que tentem substituir a especificação e a
+revisão humana.
+
+Recortes propostos para avaliação, não implementados:
+
+1. `spec-and-adr`: transformar requisitos em PRD/spec/ADR coerentes.
+2. `domain-modeling`: modelar invariantes, agregados e value objects sem
+   dependências de framework.
+3. `hexagonal-feature`: implementar casos de uso mantendo as fronteiras de
+   camadas.
+4. `persistence-migrations`: evoluir persistência e schema por migrations.
+5. `async-outbox-audit`: publicar, consumir e auditar eventos com idempotência.
+6. `verification`: escolher e executar verificações apropriadas e não depender
+   apenas de testes produzidos pelo próprio agente.
+7. `privacy-security`: proteger dados e aplicar limites de acesso e segurança.
+
+Para cada skill, documentar no `SKILL.md`:
+
+- problema que resolve e motivo do recorte;
+- entradas, resultados, limites e passos de trabalho;
+- invariantes obrigatórias e como se relaciona com as demais skills e ADRs;
+- verificações que precisam passar;
+- quando e como revisar a skill se o padrão do projeto mudar.
+
+Manter em `docs/agent-kit/skills-catalog.md` um catálogo com skills existentes,
+skills consideradas e não criadas e o motivo. Alterações de skill devem ser
+revisadas e avaliadas com cenários reproduzíveis. Usar skills em mudanças reais
+e registrar versões, falhas e correções em `AI_USAGE.md`; não alegar uso ou
+eficácia antes de haver evidência. Para preservar a história, versionar cada
+alteração em Git e não reescrever commits existentes.
+
+## 7. Dados, permissões e limites para agentes
+
+**Nunca enviar a modelos:** dados reais de colaboradores, e-mails pessoais,
+credenciais, tokens, chaves, dumps de banco, logs de produção, dados bancários
+ou informações internas restritas. Usar dados sintéticos em exemplos, testes e
+sessões exportadas.
+
+**Permissões propostas:** ler e alterar arquivos do repositório e executar
+builds, testes e verificações locais. Sem acesso a produção, bancos reais,
+segredos, serviços internos ou deploy. Operações destrutivas, publicação,
+alterações de permissões e decisões de negócio exigem autorização explícita.
+Esta regra descreve a política pretendida; não garante, por si só, bloqueio
+técnico das ferramentas.
+
+Agentes devem ler PRD, spec, ADRs pertinentes e esta página antes de alterar
+arquitetura. Se uma decisão de produto estiver em aberto, não inventar o
+comportamento; registrar a dúvida e avançar somente no trabalho independente
+daquela decisão.
+
+## 8. Evidências e verificações
+
+- Preservar PRs e commits; não alterar histórico publicado.
+- Guardar exportações de sessões em `docs/ai-sessions/` somente após remover
+  dados sensíveis e conferir o conteúdo.
+- Registrar fatos, prompts e intervenções reais; quando custo ou duração forem
+  desconhecidos, identificá-los como indisponíveis.
+- Para mudanças no produto, executar verificações Maven adequadas, testes de
+  domínio/aplicação/integração, análise estática e verificações de arquitetura.
+- Para mudanças em skills, adicionar cenários de avaliação e registrar
+  resultados; uma skill não substitui revisão, testes do produto ou aprovação de
+  decisões.
+
+## 9. Contexto de handoff
+
+Antes de trabalhar, confirme branch, diretório e `git status`. Preserve alterações
+locais existentes e limite o escopo do commit aos arquivos da tarefa. Leia
+`docs/prd.md`, `docs/spec.md` e `AI_USAGE.md`. Os documentos atuais são rascunhos;
+`docs/adr/` está intencionalmente sem decisões. As skills e os diretórios de
+avaliação/exportação ainda não foram criados.
+
+Não caracterizar o serviço por contextos externos ao produto. Descrever
+decisões, requisitos e critérios como os de um serviço destinado a produção.
