@@ -140,9 +140,13 @@ restritas. Usar valores sintéticos em exemplos e evidências.
 
 ## 9. Estado do código observado em 2026-12-23
 
-O baseline tem uma aplicação Spring Boot funcional, mas os tipos estão agrupados
-em `com.example.organization`; não há separação hexagonal por camadas. O
-colaborador tem apenas o status `ACTIVE`, `DELETE` faz exclusão física, o
+O baseline tem uma aplicação Spring Boot funcional organizada sob `com.senior`.
+As entidades e os repositórios JPA ficam em infraestrutura, o evento em domínio,
+o serviço em aplicação e o controller em interfaces; isso ainda não constitui
+uma arquitetura hexagonal completa. O serviço usa diretamente repositórios e
+entidades JPA, Spring Events e exceções HTTP, e ainda faltam portas e adaptadores.
+Os cadastros REST retornam representações, não as entidades JPA.
+O colaborador tem apenas o status `ACTIVE`, `DELETE` faz exclusão física, o
 listener Spring apenas registra o evento de criação, não há tabela de histórico
 nem outbox, e o perfil de produção configura `ddl-auto=update`. Esses pontos são
 diferenças entre o baseline e o desenho alvo; não são decisões arquiteturais

@@ -26,36 +26,34 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 │   └── spec.md               # desenho alvo e pendências
 └── src/
     ├── main/
-    │   ├── java/com/example/organization/
-    │   │   ├── Department.java
-    │   │   ├── Employee.java
-    │   │   ├── EmployeeCreatedEvent.java
-    │   │   ├── EmployeeEventListener.java
+    │   ├── java/com/senior/
     │   │   ├── OrganizationApplication.java
-    │   │   ├── OrganizationController.java
-    │   │   ├── OrganizationService.java
-    │   │   └── Position.java
+    │   │   ├── application/employee/OrganizationService.java
+    │   │   ├── domain/employee/EmployeeCreatedEvent.java
+    │   │   ├── infrastructure/
+    │   │   │   ├── events/consumer/EmployeeEventListener.java
+    │   │   │   └── persistence/jpa/  # entidades e repositórios JPA
+    │   │   └── interfaces/rest/v1/OrganizationController.java
     │   └── resources/
     │       ├── application.properties
     │       ├── application-local.properties
     │       └── application-prod.properties
-    └── test/java/com/example/organization/
+    └── test/java/com/senior/
         └── OrganizationIntegrationTest.java
 ```
 
-O código atual é um baseline Spring Boot compilável e funcional, ainda agrupado
-em um pacote e sem separação hexagonal. O perfil local usa H2; o perfil de
-produção configura PostgreSQL e `ddl-auto=update`. Hoje `DELETE` remove o
+O código atual é um baseline Spring Boot funcional, reorganizado em pacotes por
+responsabilidade, mas ainda sem separação hexagonal completa. O perfil local usa
+H2; o perfil de produção configura PostgreSQL e `ddl-auto=update`. Hoje `DELETE` remove o
 registro fisicamente, e o listener de `EmployeeCreatedEvent` apenas registra
 um log. Ainda não há migrations, outbox, histórico persistido nem evento de
 mudança de status.
 
 ## 3. Estrutura alvo do código
 
-O pacote base definitivo deve ser `com.senior`, usando `src/main/java/com/senior/*`.
-Na reorganização futura, remover `com.example.organization` e mover as classes
-para os pacotes sob `com.senior`. Esta é apenas uma regra documentada: não fazer
-essa migração até que seja solicitada explicitamente.
+O pacote base é `com.senior`, usando `src/main/java/com/senior/*`. A migração
+dos pacotes existentes foi solicitada e iniciada; a estrutura abaixo continua
+sendo o alvo, não uma descrição de camadas já completamente implementadas.
 
 Evoluir gradualmente para camadas explícitas, organizadas por contexto:
 
@@ -88,6 +86,13 @@ src/main/java/com/senior/
   configurações técnicas.
 - `interfaces`: controllers, DTOs, validação de transporte e mapeamento HTTP.
 - Entidades JPA não são contratos públicos da API.
+
+No estado atual, as entidades anotadas com JPA e seus repositórios estão em
+`infrastructure/persistence/jpa`, não no domínio. O serviço de aplicação ainda
+depende diretamente desses tipos, de Spring e de exceções HTTP; as portas e os
+adaptadores independentes são trabalho futuro. O controller delega cadastros ao
+serviço e retorna representações, sem expor entidades JPA. O caminho Java
+`rest/v1` organiza o código e não altera as rotas HTTP existentes.
 
 Destino das migrations: `src/main/resources/db/migration/`. PostgreSQL é alvo
 para persistência durável; H2 pode permanecer para inicialização local. A escolha

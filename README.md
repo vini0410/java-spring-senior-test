@@ -4,6 +4,19 @@ Java 17, Spring Boot e JPA. Execute localmente com `mvn spring-boot:run`; o perf
 `local` é o padrão e usa H2 em memória (os dados são perdidos ao parar a aplicação).
 Execute os testes com `mvn test`.
 
+## Organização e estado
+
+O código usa `com.senior`: o evento de criação está em `domain/employee`, a
+orquestração em `application/employee`, JPA e o listener em `infrastructure` e
+o controller em `interfaces/rest/v1`. O sufixo do pacote não altera as rotas.
+Esta é uma migração incremental: o serviço ainda depende diretamente de JPA,
+Spring e exceções HTTP; portas e adaptadores estão pendentes. Veja
+[`project_structure.md`](project_structure.md) e [`docs/spec.md`](docs/spec.md).
+
+Docker Compose, Swagger/OpenAPI, migrations e histórico durável ainda não foram
+implementados. Nenhuma skill de projeto foi criada até o momento; veja o
+[diário de uso de IA](AI_USAGE.md) para decisões e verificações.
+
 Para PostgreSQL, crie o banco e inicie com o perfil `prod`:
 
 ```sh

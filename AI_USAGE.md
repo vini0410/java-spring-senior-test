@@ -64,7 +64,7 @@ evidências neste momento.
 | 3 | Eventos iniciais | Spring Events com `@Async` | Adotar como baseline, reconhecendo a falta de durabilidade | Requisito assíncrono inicial; outbox ainda não implementada | `EmployeeEventListener.java`; `79c0595` |
 | 4 | Persistência do baseline | `ddl-auto=update` no perfil de produção | Mantido apenas no baseline; migrations são requisito do desenho alvo | A configuração atual não satisfaz evolução controlada de schema | `application-prod.properties`; `docs/spec.md` |
 | 5 | Limite de timestamps | Persistir e serializar o instante criado | Truncar para microssegundos e testar igualdade após leitura | A precisão serializada pelo banco diferia da resposta de criação | `Employee.java`; `OrganizationIntegrationTest.java`; `5b3492d` |
-| 6 | Estrutura alvo | Separar camadas e responsabilidades | Registrar arquitetura hexagonal como proposta, não como implementação existente | O baseline atual ainda está em pacote plano | `docs/spec.md` |
+| 6 | Estrutura alvo | Separar camadas e responsabilidades | Registrar arquitetura hexagonal como proposta, não como implementação existente | O baseline inicial estava em pacote plano; a migração posterior é incremental | `docs/spec.md` |
 | 7 | Ciclo de vida | Usar `DELETE` como exclusão física no baseline | Não consolidar esse comportamento como alvo; deixar remoção/inativação em aberto | O requisito de evento de mudança de status exige preservar histórico | `OrganizationService.java`; `docs/spec.md` |
 
 ## 4. Intervenções
@@ -179,3 +179,38 @@ antes de virarem comportamento.
 - Criar as skills junto com critérios de verificação e testar cada uma em uma
   mudança real.
 - Exportar sessões sanitizadas e registrar métricas e prompts desde o início.
+
+## 11. Reorganização incremental — 2026-12-23
+
+- **Pedido:** reorganizar as classes “para o diretório correto onde o projeto
+  vai ficar”, preencher a documentação necessária e criar skills quando necessário. A pessoa
+  responsável reservou a revisão do PR para si e pediu que não fosse feito merge.
+- **Atuação:** dois agentes exploratórios, somente leitura, examinaram a
+  arquitetura, a documentação e as verificações; o agente principal realizou a
+  mudança e executou as verificações. Não houve delegação de implementação.
+- **Mudança:** o código e o teste de integração passaram a `com.senior`.
+  Entidades e repositórios JPA ficaram em infraestrutura; o evento, em domínio;
+  o serviço, em aplicação; o controller, em interfaces. Os cadastros passaram a
+  devolver representações, não entidades JPA. O pacote `rest/v1` não altera URLs.
+  Referência: commit `d8257ed`.
+- **Limite:** a mudança não implementa portas nem desacopla o serviço de JPA,
+  Spring Events ou exceções HTTP. Não altera as políticas de negócio ainda
+  pendentes, nem implementa migrations, histórico, outbox ou evento de status.
+  Nenhum ADR foi criado: não houve escolha nova de ferramenta ou aprovação de
+  uma das decisões arquiteturais pendentes.
+- **Skills:** nenhuma skill de projeto foi criada ou usada nesta etapa. A
+  reorganização realizada é uma migração pontual e ainda não há um fluxo
+  recorrente estabilizado nem cenários de avaliação independentes que justifiquem
+  uma skill. Em vez de codificar instruções prematuramente, foram mantidos o
+  mapa de responsabilidades e os limites em `project_structure.md` e na spec;
+  os recortes propostos serão reavaliados quando houver recorrência e evidência.
+  Portanto, não há eficácia ou versão de skill a declarar.
+- **Verificação:** `mvn -B -q clean -Dtest=OrganizationIntegrationTest test` e,
+  após acrescentar asserções dos contratos de departamento e cargo,
+  `mvn -B -q -Dtest=OrganizationIntegrationTest test` passaram. O
+  `mvn -B -q clean verify` passou com quatro testes. O jar foi iniciado com H2,
+  e chamadas HTTP verificaram cadastros, busca, exclusão e log assíncrono.
+  O PostgreSQL real não foi verificado nesta etapa.
+- **Limites das evidências:** tempo, custo e tokens desta etapa não foram
+  medidos; não há exportação sanitizada de sessão. Os testes e a verificação
+  manual não substituem a revisão humana nem provam a arquitetura alvo.
