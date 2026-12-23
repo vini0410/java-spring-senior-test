@@ -16,11 +16,15 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 
 ```text
 .
+├── .github/
+│   └── skills/revisao-documentacao/SKILL.md
+├── AGENTS.md
 ├── AI_USAGE.md
 ├── README.md
 ├── pom.xml
 ├── project_structure.md
 ├── docs/
+│   ├── agent-kit/            # catálogo e cenários de avaliação de skills
 │   ├── adr/                  # vazio; .gitkeep apenas
 │   ├── prd.md                # rascunho inicial
 │   └── spec.md               # desenho alvo e pendências
@@ -140,9 +144,8 @@ de Flyway ou Liquibase ainda precisa de ADR.
   contexto e consequências. Não criar ADR para uma proposta ainda não aprovada.
 - `AI_USAGE.md`: registro factual do uso de agentes, decisões, intervenções,
   prompts, verificações, limites e métricas conhecidas.
-- `docs/agent-kit/` e `docs/ai-sessions/`: diretórios planejados para catálogo,
-  salvaguardas, avaliações de skills e sessões exportadas sanitizadas; ainda
-  não criados.
+- `docs/agent-kit/`: catálogo e cenários de avaliação das skills.
+  `docs/ai-sessions/` permanece planejado para sessões exportadas sanitizadas.
 - `README.md`: manter arquitetura, build, execução local/Docker, API, Swagger,
   banco padrão, eventos, skills e link para `AI_USAGE.md` atualizados.
 
@@ -152,7 +155,7 @@ histórico de trabalho em `AI_USAGE.md`.
 
 ## 6. Criação e evolução das skills
 
-As skills ainda não existem. Local proposto:
+As skills ficam em:
 
 ```text
 .github/skills/<skill-name>/SKILL.md
@@ -163,7 +166,8 @@ preservar invariantes do projeto. Evitar skills tão pequenas que apenas
 reexpressem uma regra, ou tão amplas que tentem substituir a especificação e a
 revisão humana.
 
-Recortes propostos para avaliação, não implementados:
+Existe a skill `revisao-documentacao`, descrita no catálogo. Recortes adicionais
+propostos para avaliação, ainda não implementados:
 
 1. `spec-and-adr`: transformar requisitos em PRD/spec/ADR coerentes.
 2. `domain-modeling`: modelar invariantes, agregados e value objects sem
@@ -228,8 +232,8 @@ daquela decisão.
 Antes de trabalhar, confirme branch, diretório e `git status`. Preserve alterações
 locais existentes e limite o escopo do commit aos arquivos da tarefa. Leia
 `docs/prd.md`, `docs/spec.md` e `AI_USAGE.md`. Os documentos atuais são rascunhos;
-`docs/adr/` está intencionalmente sem decisões. As skills e os diretórios de
-avaliação/exportação ainda não foram criados.
+`docs/adr/` está intencionalmente sem decisões. O catálogo e os cenários da
+primeira skill estão em `docs/agent-kit/`; `docs/ai-sessions/` ainda não existe.
 
 Não caracterizar o serviço por contextos externos ao produto. Descrever
 decisões, requisitos e critérios como os de um serviço destinado a produção.

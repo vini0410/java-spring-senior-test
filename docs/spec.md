@@ -151,3 +151,60 @@ listener Spring apenas registra o evento de criação, não há tabela de histó
 nem outbox, e o perfil de produção configura `ddl-auto=update`. Esses pontos são
 diferenças entre o baseline e o desenho alvo; não são decisões arquiteturais
 finalizadas.
+
+## 10. Plano proposto de desenvolvimento incremental
+
+Este plano é uma proposta para revisão, não aprova decisões de produto nem
+altera o comportamento do baseline. Cada etapa entrega um fluxo vertical:
+contrato, domínio, aplicação, persistência, interface, documentação e testes
+necessários para executar e verificar o comportamento de ponta a ponta. Uma
+etapa não depende de concluir todas as camadas de todos os domínios antes de
+produzir um fluxo executável.
+
+1. **Preparação:** confirmar escopo e decisões que bloqueiam o primeiro fluxo,
+   registrar apenas decisões aprovadas em ADR e estabelecer o baseline dos testes
+   e da inicialização. Escolher e registrar a ferramenta de migrations antes de
+   substituir a criação automática do schema.
+2. **Primeiro fluxo — proposta: cadastro de departamento:** modelar apenas os
+   invariantes confirmados, criar caso de uso e portas, persistência e adaptação
+   HTTP de `POST /departments`, sem mudar seu contrato inadvertidamente. Exercer
+   o fluxo completo antes de iniciar outro domínio. O código existente pode ser
+   reutilizado ou substituído gradualmente; a escolha deste domínio ainda é proposta.
+3. **Cargo:** repetir o ciclo para `POST /positions`, utilizando a infraestrutura
+   já validada, sem definir regras de negócio ainda não confirmadas.
+4. **Colaborador:** integrar as referências a departamento e cargo; evoluir
+   criação, listagem e busca. Confirmar política de e-mail e pesquisa antes de
+   alterar suas semânticas. Definir o ciclo de vida antes de mudar `DELETE` ou
+   criar transições de status.
+5. **Eventos e auditoria:** após decisões sobre entrega, persistência, retenção e
+   broker, implementar a solução aprovada, incluindo criação e mudança de status,
+   consumo, histórico, reentrega e idempotência. A outbox é candidata, não uma
+   decisão tomada; Spring Events atual não oferece entrega durável.
+6. **Integração e operação:** validar todos os fluxos juntos, migrations em banco
+   real de teste, Docker Compose, OpenAPI, observabilidade e segurança conforme
+   decisões aprovadas. Executar regressão ponta a ponta e revisão humana antes
+   de considerar a versão final.
+
+### Critério de conclusão de cada fluxo
+
+- Revisar dependências e limites de camada; manter regras de domínio sem Spring
+  ou JPA e expor contratos sem entidades JPA. Não afirmar arquitetura completa
+  enquanto serviços ainda dependerem diretamente de infraestrutura.
+- Testar regras de domínio e casos de uso isoladamente; testar API, validações,
+  persistência e falhas por integração. Quando houver migrations, exercitá-las
+  com PostgreSQL de teste (por exemplo Testcontainers); H2 isoladamente não
+  comprova compatibilidade com PostgreSQL.
+- Iniciar a aplicação em ambiente local controlado, verificar readiness e
+  exercitar o fluxo HTTP, inclusive erros relevantes. Executar `mvn verify` e as
+  verificações de arquitetura e análise estática disponíveis; registrar comandos,
+  resultados e tudo que não pôde ser executado.
+- Revisar README, spec e demais documentos impactados com a skill de
+  [revisão de documentação](../.github/skills/revisao-documentacao/SKILL.md);
+  adicionar OpenAPI à comparação quando estiver implementado.
+- Registrar evidências e lacunas em `AI_USAGE.md`; obter revisão humana. Nenhuma
+  etapa autoriza merge automático do PR.
+
+As decisões abertas da seção 8 devem ser resolvidas antes das partes que dependem
+delas, não por suposições do agente. Cobertura sugerida, segurança operacional,
+política de versionamento da API e infraestrutura de testes precisam ser avaliadas
+antes de serem tratadas como garantias.

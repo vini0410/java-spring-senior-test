@@ -1,7 +1,7 @@
 # Diário de engenharia com agentes
 
 **Período coberto:** início do trabalho remoto até 2026-12-23.
-**Estado:** registro inicial; skills ainda não foram criadas.
+**Estado:** registro em evolução; veja a seção 12 para a primeira skill.
 **Privacidade:** os exemplos e registros não devem conter dados reais de
 colaboradores, segredos ou informações internas restritas.
 
@@ -48,7 +48,7 @@ colaboradores, segredos ou informações internas restritas.
 | Testes, documentação inicial e verificações | Agente livre e revisão humana | Validar comportamento em Maven e por chamadas HTTP |
 | Leitura das regras fornecidas e desenho de `/docs` | Agente livre e pessoa responsável | Converter requisitos em PRD/spec e identificar decisões em aberto |
 | Criação deste diário | Ambos | Preservar o fluxo observado e separar fatos de propostas |
-| Próximas mudanças | Skills a criar, com revisão humana | Aplicar padrões reutilizáveis e medir sua eficácia |
+| Revisão de documentação | Agente seguindo manualmente a skill `revisao-documentacao` | Comparar mudanças Git e contratos; manter revisão humana |
 
 Os commits disponíveis para a etapa inicial são `79c0595` (aplicação e perfis),
 `02a59b8` (testes de integração e documentação) e `5b3492d` (consistência de
@@ -120,13 +120,12 @@ evidências neste momento.
 
 ## 5. Evolução das skills
 
-Nenhuma skill foi criada ou usada até este ponto. O baseline foi produzido
-antes do kit; portanto, não há versões inicial e final a comparar. A proposta
-de recortes está em `docs/spec.md` e será concretizada após revisar o conteúdo
-das skills com os próximos requisitos. Não declarar uma skill como eficaz antes
-de testá-la em mudanças reais e verificáveis.
+O baseline foi produzido antes da criação de skills. Posteriormente foi criada
+`revisao-documentacao`, descrita na seção 12; os demais recortes seguem em
+avaliação. Ainda não há versões inicial e final da skill a comparar. Não declarar
+eficácia antes de avaliá-la em mudanças reais e verificáveis.
 
-## 6. Prompts e skills
+## 6. Prompts e skills da etapa inicial
 
 Ainda não houve prompts de skills. Dois pedidos humanos que orientaram esta
 etapa foram:
@@ -198,7 +197,7 @@ antes de virarem comportamento.
   pendentes, nem implementa migrations, histórico, outbox ou evento de status.
   Nenhum ADR foi criado: não houve escolha nova de ferramenta ou aprovação de
   uma das decisões arquiteturais pendentes.
-- **Skills:** nenhuma skill de projeto foi criada ou usada nesta etapa. A
+- **Skills:** nenhuma skill de projeto foi criada ou usada naquela etapa. A
   reorganização realizada é uma migração pontual e ainda não há um fluxo
   recorrente estabilizado nem cenários de avaliação independentes que justifiquem
   uma skill. Em vez de codificar instruções prematuramente, foram mantidos o
@@ -214,3 +213,44 @@ antes de virarem comportamento.
 - **Limites das evidências:** tempo, custo e tokens desta etapa não foram
   medidos; não há exportação sanitizada de sessão. Os testes e a verificação
   manual não substituem a revisão humana nem provam a arquitetura alvo.
+
+## 12. Plano por domínio e primeira skill — 2026-12-23
+
+- **Pedido humano:** planejar a evolução por domínio, validando dependências,
+  execução e testes antes de integrar os fluxos; criar uma skill que identifique
+  mudanças Git e confira a coerência da documentação, inclusive contratos HTTP.
+- **Proposta:** plano incremental na seção 10 de `docs/spec.md`, começando por
+  departamento como sugestão sujeita a revisão. As decisões abertas da spec
+  continuam pendentes; não foi feito merge do PR.
+- **Skill:** `revisao-documentacao`, primeira versão em
+  `.github/skills/revisao-documentacao/SKILL.md`. Ela foi criada para uma
+  revisão recorrente guiada pelas mudanças Git; compara fontes e documentação
+  sem se apoiar apenas em correspondência textual. Motivos, alternativas,
+  limites, verificações e manutenção constam da própria skill e do catálogo em
+  `docs/agent-kit/skills-catalog.md`.
+- **Avaliação:** cenários reproduzíveis estão em
+  `docs/agent-kit/revisao-documentacao-avaliacao.md`. A criação da skill não
+  prova que foi invocada nem que detecta todas as divergências. Os comandos Git
+  de descoberta foram testados em repositório temporário sintético com mudanças
+  staged e unstaged no mesmo arquivo, exclusão, renomeação e arquivo não
+  rastreado; passaram nesses casos. Avaliação semântica por uma execução real
+  permanece pendente.
+- **Revisão posterior:** as instruções foram aplicadas manualmente às mudanças
+  locais e à documentação existente; a skill não foi invocada pela ferramenta
+  nesta sessão. `copilot skill list --json` identificou-a como habilitada.
+  A revisão apontou texto histórico ambíguo, lacunas de contrato no README e
+  arquivos ausentes do mapa. `mvn -B -q -Dtest=OrganizationIntegrationTest test`
+  passou com quatro testes usando Java 21 e H2; PostgreSQL e Swagger não foram
+  verificados. Essa revisão não substitui os cenários de avaliação pendentes.
+- **Métricas:** duração, tokens e custo indisponíveis; nenhum dado real de
+  colaboradores ou sessão exportada foi usado como exemplo.
+
+## 13. Regras de processo para agentes — 2026-12-23
+
+- A pedido da pessoa responsável, `AGENTS.md` registra a obrigação de seguir os
+  requisitos locais, documentar cada alteração e usar a revisão de documentação
+  como verificação adicional.
+- O arquivo também proíbe commits e merges sem autorização expressa. As alterações
+  e o índice existentes foram preservados.
+- As regras são instruções, não salvaguardas técnicas: hooks, CI e proteção de
+  branch não foram implementados nesta etapa.

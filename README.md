@@ -14,8 +14,9 @@ Spring e exceções HTTP; portas e adaptadores estão pendentes. Veja
 [`project_structure.md`](project_structure.md) e [`docs/spec.md`](docs/spec.md).
 
 Docker Compose, Swagger/OpenAPI, migrations e histórico durável ainda não foram
-implementados. Nenhuma skill de projeto foi criada até o momento; veja o
-[diário de uso de IA](AI_USAGE.md) para decisões e verificações.
+implementados. O [plano incremental](docs/spec.md#10-plano-proposto-de-desenvolvimento-incremental)
+e o [catálogo de skills](docs/agent-kit/skills-catalog.md) descrevem os próximos
+passos; veja o [diário de uso de IA](AI_USAGE.md) para decisões e verificações.
 
 Para PostgreSQL, crie o banco e inicie com o perfil `prod`:
 
@@ -50,3 +51,121 @@ Após o commit da criação, um `EmployeeCreatedEvent` é entregue assincronamen
 listeners Spring; o listener incluído registra o ID do colaborador. A entrega é
 em memória, sem garantia de persistência ou nova tentativa após falhas. Outros
 listeners podem ser adicionados sem alterar o serviço.
+
+## Requisitos do projeto
+
+Esta seção registra o escopo e os critérios do desafio. São requisitos-alvo,
+não uma afirmação de que todos já estão implementados. O estado atual e as
+decisões pendentes estão descritos nas seções anteriores, em
+[`project_structure.md`](project_structure.md), no
+[`PRD`](docs/prd.md) e na [`especificação`](docs/spec.md).
+
+### Objetivo e engenharia com agentes
+
+O serviço deve gerenciar colaboradores e estrutura organizacional e permitir
+integrações assíncronas futuras com baixo acoplamento. A entrega avalia tanto o
+software quanto o kit de engenharia com agentes. Espera-se uma solução completa
+em Java com Spring Boot, aplicando DDD, Clean/Hexagonal Architecture, SOLID,
+testes automatizados, práticas modernas de engenharia e entrega contínua. O
+trabalho deve seguir a especificação, codificar padrões reutilizáveis em skills,
+aplicar verificações sistêmicas e manter domínio humano sobre o código entregue.
+Saídas de agentes devem ser verificadas; aceitar código sem revisão não atende
+ao requisito de qualidade. As ferramentas ficam a critério da equipe; a escolha
+da ferramenta não é avaliada por si só.
+
+Os artefatos obrigatórios de produto e arquitetura são `docs/prd.md`,
+`docs/spec.md` e `docs/adr/`. O kit de skills deve:
+
+- incluir as skills necessárias, documentando para cada uma o problema que
+  resolve, o recorte escolhido, as relações com outras skills e decisões de
+  arquitetura e como evoluí-la;
+- documentar skills consideradas e não criadas, com os motivos, e explicar como
+  o time pode usar o kit para evoluir o sistema;
+- definir os dados que nunca podem ser fornecidos a modelos e as permissões dos
+  agentes no projeto;
+- incluir salvaguardas automáticas apropriadas, explicando a escolha, pois skills
+  não garantem que erros sejam detectados;
+- ser usadas para construir partes relevantes do próprio sistema;
+- guardar evidências sanitizadas, como PRs, commits e sessões exportadas em
+  `docs/ai-sessions/`, sem dados sensíveis, incluindo o que falhou na primeira
+  versão e como as skills foram ajustadas.
+
+No contexto do banco, não fornecer a modelos dados reais de colaboradores,
+e-mails pessoais, credenciais, tokens, chaves, dumps de banco, logs de produção,
+dados bancários ou informações internas restritas. Usar dados sintéticos em
+exemplos e evidências. Agentes podem ler e alterar arquivos do repositório e
+executar builds, testes e verificações locais; não devem acessar produção,
+bancos reais, segredos ou serviços internos, nem fazer deploy. Operações
+destrutivas, publicação, alteração de permissões e decisões de negócio exigem
+autorização explícita.
+
+O diário de engenharia com agentes em `AI_USAGE.md` deve registrar fatos, sem
+inventar resultados, usando as seções e campos abaixo:
+
+1. Setup: ferramentas, modelos e configuração do agente, com os motivos.
+2. Divisão do trabalho, em tabela com parte, skill/agente livre/pessoa/ambos e
+   motivo; incluir o início antes das skills e quando cada uma foi criada.
+3. Decisões, em tabela com número, decisão, sugestão do agente, decisão humana,
+   motivo e referência.
+4. Pelo menos cinco intervenções: ação do agente, detecção, correção e prevenção
+   de recorrência.
+5. Evolução de cada skill e os motivos das mudanças.
+6. Dois prompts ou instruções de skill que funcionaram na íntegra e um que falhou
+   e foi reescrito, com os motivos.
+7. Como a correção é verificada além dos testes produzidos pelo agente.
+8. O que não foi delegado e por quê.
+9. Tempo, proporção estimada de código escrito por agentes e custo, quando
+   conhecidos.
+10. O que seria feito de forma diferente.
+
+### Requisitos funcionais e técnicos
+
+As entidades requeridas são:
+
+- **Employee:** `id`, `name`, `email`, `departmentId`, `positionId`, `createdAt`
+  e `status`.
+- **Department:** `id`, `name` e `costCenterCode`.
+- **Position:** `id`, `title` e `level` (por exemplo, Junior, Pleno ou Sênior).
+
+A API deve oferecer `GET /employees`, `POST /employees`,
+`DELETE /employees/{id}`, `GET /employees/search?department=RH`,
+`POST /departments` e `POST /positions`.
+
+Ao criar um colaborador, publicar `EmployeeCreatedEvent`; ao inativá-lo,
+publicar `EmployeeStatusChangedEvent`. Consumidores internos devem gerar logs
+customizados e atualizar um histórico de mudanças, evitando duplicação em caso
+de reentrega. A implementação pode usar Spring Events com `@Async`, Spring Cloud
+Stream, Apache Kafka (preferido) ou RabbitMQ.
+
+A arquitetura deve aplicar DDD, Clean ou Hexagonal Architecture e separar
+`domain`, `application`, `infrastructure` e `interfaces`. As regras de domínio
+não devem depender de frameworks. A persistência deve usar JPA; PostgreSQL é a
+opção preferida para uso real e H2 é aceitável para testes e desenvolvimento
+local. Migrations com Flyway ou Liquibase são obrigatórias, com scripts
+versionados em `src/main/resources/db/migration/`.
+
+São obrigatórios testes unitários de domínio e aplicação com alta cobertura,
+testes de integração com banco, e testes de publicação e consumo de eventos.
+Testcontainers é recomendado; 80% é a cobertura mínima sugerida no desafio.
+A aplicação deve estar pronta para Docker, com `Dockerfile` funcional e
+`docker-compose.yml` com PostgreSQL, e poder ser executada localmente com ou sem
+containers.
+
+### Conteúdo requerido nesta documentação
+
+O README deve explicar a arquitetura adotada, instruir build, testes e execução
+local e via Docker Compose, trazer exemplos de chamadas da API e link para
+Swagger, descrever os eventos assíncronos, indicar o banco padrão (H2 ou
+PostgreSQL), apontar a documentação do kit de skills e incluir link para
+`AI_USAGE.md`. Swagger/OpenAPI e execução por Docker Compose ainda não estão
+implementados neste projeto.
+
+### Diferenciais e entrega
+
+São diferenciais avaliados: Outbox Pattern, Spring Actuator e logs estruturados,
+mensageria desacoplada por interfaces, versionamento da API, integração contínua,
+diagrama de arquitetura e uma verificação da qualidade das skills ao longo do
+tempo.
+
+A entrega final deve manter o histórico de commits e PRs em um repositório Git
+público e fornecer o link desse repositório à equipe avaliadora.
