@@ -1018,3 +1018,44 @@ um prompt falho. Esse requisito do diário continua pendente.
   uma avaliação independente continua desejável quando viável.
 - A skill `revisao-documentacao` foi aplicada às mudanças documentais; a suíte
   de testes da aplicação não foi reexecutada nesta etapa.
+
+## 52. Reorganização do README — 2026-12-24
+
+- Após o commit documental autorizado `303dc39`, a pessoa responsável pediu a
+  reorganização do README conforme os itens do enunciado. O agente reorganizou
+  arquitetura, pré-requisitos, build, testes, execução local, Docker e Compose,
+  e reuniu as seis rotas com exemplos de chamadas. Os requisitos-alvo e as
+  limitações continuam distintos do comportamento implementado.
+- Foram documentados `mvn package` e uma alternativa de `docker build` e
+  `docker run` com H2 e Kafka no Compose. O comando de container isolado não foi
+  executado nesta etapa; a validação anterior do Compose completo com Podman
+  permanece descrita separadamente. A estimativa de tempo e proporção de código
+  continua ausente por falta de dados, sem afetar a transcrição do requisito.
+- A skill `revisao-documentacao` foi aplicada, sem subagente. Nenhum código,
+  contrato ou configuração foi alterado; por ser uma mudança documental, a
+  suíte de testes da aplicação não foi reexecutada.
+- `git diff --check` e a verificação de sintaxe dos blocos shell com `bash -n`
+  passaram. `docker compose -p organization-demo config` confirmou os serviços
+  e a rede do exemplo sem iniciar containers; isso não comprova a execução do
+  `docker run`.
+
+## 53. Extração dos DTOs HTTP — 2026-12-24
+
+- A pedido da pessoa responsável, o agente moveu os seis records de entrada e
+  saída de `OrganizationController` para `OrganizationDtos.java`, no mesmo
+  pacote. Campos, anotações de validação, mapeamento e operações HTTP foram
+  preservados. Os demais records da aplicação já estavam em arquivos próprios;
+  não foram encontradas outras declarações equivalentes dentro de controllers.
+- README e `project_structure.md` descrevem a localização dos DTOs. Os roteiros
+  `employee.http`, `department.http` e `position.http` receberam informações
+  sobre validações existentes, sem mudar as requisições. Foram aplicadas as
+  skills `testes-endpoints` e `revisao-documentacao`; os roteiros não foram
+  executados no REST Client e não houve subagente.
+- Com Java 21, perfil `local`, H2 em memória, Flyway e polling/consumidor Kafka
+  desativados, `mvn test` com os seletores
+  `OrganizationIntegrationTest,OpenApiIntegrationTest` executou 15 testes, sem
+  falhas ou ignorados. O OpenAPI foi verificado pelas asserções existentes.
+  `InvocationLoggingIntegrationTest` executou mais 7 testes, sem falhas ou
+  ignorados, verificando também a serialização e o mascaramento dos DTOs nos
+  logs. Os bancos de teste foram locais e independentes; não foram reexecutados
+  testes com PostgreSQL ou Kafka.

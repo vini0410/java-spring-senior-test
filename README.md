@@ -1,51 +1,120 @@
 # Serviço de estrutura organizacional
 
-Java 17, Spring Boot, JPA e Kafka. Para execução local, inicie o Kafka com
-`docker compose up -d kafka` e execute `mvn spring-boot:run`; o perfil `local`
-é o padrão e usa H2 em memória (os dados são perdidos ao parar a aplicação).
-Execute os testes com `mvn test`.
+API Java 17/Spring Boot para administrar colaboradores, departamentos e cargos,
+publicar eventos via Kafka e manter um histórico de alterações.
 
-`mvn verify` também gera o relatório de cobertura em
-`target/site/jacoco/index.html`. Os testes com Testcontainers iniciam um
-PostgreSQL e Kafka descartáveis e exigem um runtime compatível com Docker; quando
-não disponível, são ignorados e isso aparece no resultado do Maven. O CI está
-configurado para exigir esses testes, sem ignorá-los. Nunca configure testes
-para um banco real.
+**Banco padrão:** o perfil `local` usa H2 em memória; seus dados são perdidos
+ao encerrar a aplicação. O perfil `prod` usa PostgreSQL e Flyway para validar
+localmente a persistência durável. A aplicação e o broker não possuem
+autenticação e devem permanecer em ambiente controlado.
+
+## Arquitetura
+
+A aplicação segue uma organização hexagonal em `com.senior`:
+
+- `domain`: modelos, invariantes, value objects e eventos, sem Spring ou JPA.
+- `application`: casos de uso e portas, independentes da infraestrutura.
+- `infrastructure`: adaptadores JPA, outbox, Kafka e configuração.
+- `interfaces`: controller REST e DTOs para `/api/v1`.
+
+Os DTOs de entrada e saída estão em `interfaces/rest/v1/OrganizationDtos.java`,
+separados do controller.
+
+Criação e inativação gravam colaborador e evento na mesma transação; um
+processador publica na mensageria e um consumidor registra o histórico. O modelo
+de colaborador usa os value objects `EmployeeName`, `Email`, `DepartmentId` e
+`PositionId`. A validação de formato de e-mail permanece na interface HTTP.
+Partes do desenho alvo ainda precisam evoluir.
+
+Consulte o [diagrama implementado](docs/architecture.md), a
+[estrutura do projeto](project_structure.md), o [PRD](docs/prd.md), a
+[especificação](docs/spec.md) e os [ADRs](docs/adr/). O
+[catálogo de skills](docs/agent-kit/skills-catalog.md) descreve o kit de agentes;
+o [AI_USAGE.md](AI_USAGE.md) registra decisões, verificações e limites.
+
+## Pré-requisitos
+
+- Java 17 e Maven para executar ou construir a aplicação no host.
+- Kafka acessível para publicar e consumir eventos; os exemplos abaixo usam
+  Docker Compose para iniciá-lo.
+- Docker com Compose para os exemplos com containers. PostgreSQL é necessário
+  somente para o perfil `prod`.
+- Um runtime compatível com Docker para os testes de integração com
+  Testcontainers. Use apenas bancos e serviços locais descartáveis.
+
+Confira as portas e os recursos existentes antes de iniciar os exemplos; não
+reutilize serviços ou volumes de outra pessoa.
+
+## Build e testes
+
+```sh
+mvn package  # compila, testa e gera o JAR em target/
+mvn test     # executa os testes
+mvn verify   # executa verificações e gera o relatório JaCoCo
+```
+
+O relatório de cobertura fica em `target/site/jacoco/index.html`. Testcontainers
+cria PostgreSQL e Kafka descartáveis; sem um runtime compatível, esses testes são
+ignorados e isso aparece no resultado do Maven. O CI exige que os testes de
+PostgreSQL e Kafka sejam executados, sem ignorá-los; não há limiar automático de
+cobertura. Nunca configure testes para um banco real.
+
 O checkout do CI configura `GIT_DEFAULT_HASH=sha256`, pois o repositório usa
-objetos Git SHA-256. A [execução do CI no PR 4](https://github.com/vini0410/java-spring-senior-test/actions/runs/51585002560)
-passou com Java 17 e confirmou os testes PostgreSQL da versão anterior à
-integração Kafka. O [CI do PR 6](https://github.com/vini0410/java-spring-senior-test/actions/runs/51603788384)
-passou com o workflow atualizado e o commit `26357ad`, exigindo os testes
-PostgreSQL e Kafka. Alterações posteriores exigem nova validação.
+objetos Git SHA-256. O [CI do PR 6](https://github.com/vini0410/java-spring-senior-test/actions/runs/51603788384)
+passou para o commit `26357ad`; alterações posteriores exigem nova validação.
 
-## Organização e estado
+## Execução local e com containers
 
-O código usa `com.senior`: os fluxos de departamento, cargo e colaborador têm
-domínio, casos de uso e portas independentes de frameworks, com adaptadores JPA.
-A infraestrutura JPA organiza entidades em `entities/`, contratos Spring Data
-em `repositories/` e adaptadores das portas da aplicação em `stores/`.
-A criação e inativação de colaboradores usam uma porta transacional para manter
-colaborador e evento da outbox no mesmo commit. O controller está em
-`interfaces/rest/v1` e oferece rotas sob `/api/v1`. A separação da infraestrutura
-de eventos e outras partes do desenho alvo ainda precisa evoluir. Veja
-[`project_structure.md`](project_structure.md), o [diagrama da arquitetura atual](docs/architecture.md)
-e [`docs/spec.md`](docs/spec.md).
+Os exemplos são alternativas; não os execute simultaneamente usando as mesmas
+portas. Aguarde o Kafka e, quando aplicável, o PostgreSQL ficarem prontos antes
+de iniciar a aplicação.
 
-O domínio de colaboradores usa `EmployeeName`, `Email`, `DepartmentId` e
-`PositionId` como value objects. Eles preservam as regras existentes e não
-normalizam valores; a validação de formato de e-mail continua na interface HTTP.
+### Aplicação no host com H2
 
-Há duas opções Docker Compose: `compose.db.yaml` inicia somente PostgreSQL para
-a aplicação executada localmente; `compose.yaml` inicia PostgreSQL, Kafka e a
-aplicação em containers, com o perfil `prod`. A outbox e o histórico são
-persistidos no banco configurado, mas o H2 padrão é em memória e não sobrevive
-ao encerramento.
-Flyway aplica a migration inicial no perfil `prod`; veja o
-[ADR 0001](docs/adr/0001-migrations-flyway.md). O [plano incremental](docs/spec.md#10-plano-proposto-de-desenvolvimento-incremental)
-e o [catálogo de skills](docs/agent-kit/skills-catalog.md) descrevem os próximos
-passos; veja o [diário de uso de IA](AI_USAGE.md) para decisões e verificações.
+```sh
+docker compose up -d kafka
+```
 
-### PostgreSQL em container com aplicação local
+Após o Kafka estar pronto, execute:
+
+```sh
+SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
+```
+
+O perfil `local` é o padrão. Também é possível usar outro broker configurando
+`KAFKA_BOOTSTRAP_SERVERS`; o fluxo completo sem containers não foi comprovado.
+
+### Aplicação, PostgreSQL e Kafka com Docker Compose
+
+```sh
+docker compose up --build
+```
+
+O arquivo `compose.yaml` inicia os três serviços com o perfil `prod`.
+
+### Imagem Docker com H2
+
+Este exemplo inicia apenas o Kafka via Compose e executa a aplicação em um
+container separado, usando H2. Escolha um nome de projeto Compose que não esteja
+em uso; `organization-demo` é o nome usado nas duas chamadas abaixo.
+
+```sh
+docker compose -p organization-demo up -d kafka
+docker build -t organization-service:local .
+```
+
+Após o Kafka estar pronto, execute:
+
+```sh
+docker run --rm --network organization-demo_default -p 8080:8080 \
+  -e KAFKA_BOOTSTRAP_SERVERS=kafka:9092 organization-service:local
+```
+
+O `Dockerfile` executa `mvn package` durante o build; confira se os testes de
+integração foram executados ou ignorados no ambiente de build. O comando
+`docker run` isolado acima não foi validado nesta etapa.
+
+### Aplicação no host com PostgreSQL em container
 
 ```sh
 export POSTGRES_DB="${POSTGRES_DB:-organization}"
@@ -57,14 +126,16 @@ export SPRING_PROFILES_ACTIVE=prod
 export DATABASE_URL="jdbc:postgresql://localhost:${POSTGRES_PORT:-5432}/${POSTGRES_DB}"
 export DATABASE_USERNAME="${POSTGRES_USER}"
 export SPRING_DATASOURCE_PASSWORD="${POSTGRES_PASSWORD}"
+```
+
+O arquivo `compose.db.yaml` inicia somente o banco. Após PostgreSQL e Kafka
+estarem prontos, execute:
+
+```sh
 mvn spring-boot:run
 ```
 
-### PostgreSQL e aplicação em containers
-
-```sh
-docker compose up --build
-```
+### Configuração e persistência
 
 Ambos os arquivos aceitam `POSTGRES_DB`, `POSTGRES_USER`,
 `POSTGRES_PASSWORD` e `POSTGRES_PORT`; o Compose completo também aceita
@@ -92,7 +163,8 @@ Kafka usa um único broker sem autenticação; mantenha-o em ambiente controlado
 O build do Dockerfile e o Compose completo foram validados com Podman rootless
 e uma API compatível com Docker, em projeto e banco descartáveis. A migration,
 um fluxo HTTP e o processamento pelo Kafka foram conferidos; veja os limites
-e resultados em [AI_USAGE.md](AI_USAGE.md).
+e resultados em [AI_USAGE.md](AI_USAGE.md). O daemon Docker padrão não foi
+validado nessa execução.
 
 **Banco existente:** não há baseline automático nem migração de dados legados.
 Não aponte esta versão para um schema não vazio sem histórico Flyway: a
@@ -147,6 +219,18 @@ Todas as requisições POST usam JSON e retornam `201` com o objeto criado:
 | `POST /api/v1/departments` | `{"name":"RH","costCenterCode":"100"}` |
 | `POST /api/v1/positions` | `{"title":"Analista","level":"Sênior"}` |
 | `POST /api/v1/employees` | `{"name":"Ana","email":"ana@example.com","departmentId":1,"positionId":1}` |
+| `GET /api/v1/employees` | — |
+| `GET /api/v1/employees/search?department=RH` | — |
+| `DELETE /api/v1/employees/{id}` | — |
+
+Exemplos com dados sintéticos; o primeiro cria um departamento:
+
+```sh
+curl -X POST http://localhost:8080/api/v1/departments \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"RH","costCenterCode":"100"}'
+curl http://localhost:8080/api/v1/employees
+```
 
 No cadastro de departamento, `name` e `costCenterCode` são obrigatórios, não
 podem estar vazios após `String.trim()` e têm limite de 255 caracteres cada.
@@ -337,8 +421,8 @@ inventar resultados, usando as seções e campos abaixo:
    e foi reescrito, com os motivos.
 7. Como a correção é verificada além dos testes produzidos pelo agente.
 8. O que não foi delegado e por quê.
-9. Tempo, proporção estimada de código escrito por agentes e custo, quando
-   conhecidos.
+9. Tempo total aproximado, proporção estimada de código escrito por agentes e
+   custo, se conhecido.
 10. O que seria feito de forma diferente.
 
 ### Requisitos funcionais e técnicos

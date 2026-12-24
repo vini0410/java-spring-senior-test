@@ -5,6 +5,8 @@
 # Antes de inativar, confira se o ID resolvido pertence ao colaborador deste teste.
 # Troque o e-mail antes de repetir o fluxo em um banco que ainda contenha o registro.
 # Erros retornam JSON com status, error e message.
+# No cadastro, name, email, departmentId e positionId sao obrigatorios;
+# os identificadores de departamento e cargo devem ser positivos.
 
 @baseUrl = http://localhost:8080/api/v1
 @employeeEmail = employee.manual@example.com

@@ -67,7 +67,9 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
     │   │   │       ├── entities/     # entidades JPA
     │   │   │       ├── repositories/ # contratos Spring Data
     │   │   │       └── stores/       # adaptadores das portas da aplicação
-    │   │   └── interfaces/rest/v1/OrganizationController.java
+    │   │   └── interfaces/rest/v1/
+    │   │       ├── OrganizationController.java
+    │   │       └── OrganizationDtos.java       # DTOs HTTP de entrada e saída
     │   └── resources/
     │       ├── application.properties
     │       ├── application-local.properties
@@ -144,10 +146,10 @@ usando esses repositórios; suas transações permanecem nos adaptadores. Os flu
 cargo e colaborador usam casos de uso e portas independentes de frameworks,
 implementadas por adaptadores JPA. Para colaboradores, a unidade de trabalho
 mantém atualização e outbox na mesma transação e bloqueia a linha durante a
-inativação. O controller retorna DTOs, sem expor entidades JPA. O caminho Java
-`rest/v1` organiza o código; as rotas de negócio estão disponíveis apenas sob
-`/api/v1`, sem aliases para os caminhos anteriores, conforme o
-[ADR 0004](docs/adr/0004-versionamento-api.md).
+inativação. O controller retorna DTOs definidos em `OrganizationDtos.java`, sem
+expor entidades JPA. O caminho Java `rest/v1` organiza o código; as rotas de
+negócio estão disponíveis apenas sob `/api/v1`, sem aliases para os caminhos
+anteriores, conforme o [ADR 0004](docs/adr/0004-versionamento-api.md).
 
 Destino das migrations: `src/main/resources/db/migration/`. PostgreSQL é alvo
 para persistência durável; H2 permanece para inicialização local. Flyway foi

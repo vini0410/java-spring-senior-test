@@ -8,22 +8,20 @@ import com.senior.application.employee.interfaces.FindEmployees;
 import com.senior.application.employee.interfaces.InactivateEmployee;
 import com.senior.application.position.interfaces.CreatePosition;
 import com.senior.domain.department.Department;
-import com.senior.domain.employee.Employee;
-import com.senior.domain.employee.EmployeeStatus;
 import com.senior.domain.position.Position;
 import com.senior.infrastructure.web.ApiError;
+import com.senior.interfaces.rest.v1.OrganizationDtos.DepartmentRequest;
+import com.senior.interfaces.rest.v1.OrganizationDtos.DepartmentResponse;
+import com.senior.interfaces.rest.v1.OrganizationDtos.EmployeeRequest;
+import com.senior.interfaces.rest.v1.OrganizationDtos.EmployeeResponse;
+import com.senior.interfaces.rest.v1.OrganizationDtos.PositionRequest;
+import com.senior.interfaces.rest.v1.OrganizationDtos.PositionResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
-import java.time.Instant;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -53,24 +51,6 @@ class OrganizationController {
         this.createDepartment = createDepartment;
         this.createPosition = createPosition;
     }
-
-    record EmployeeRequest(@NotBlank @Size(max = 255) String name,
-                           @NotBlank @Email @Size(max = 255) String email,
-                           @NotNull @Positive Long departmentId,
-                           @NotNull @Positive Long positionId) {}
-    record EmployeeResponse(Long id, String name, String email, Long departmentId, Long positionId,
-                            Instant createdAt, EmployeeStatus status) {
-        static EmployeeResponse from(Employee employee) {
-            return new EmployeeResponse(employee.id(), employee.name().value(), employee.email().value(),
-                    employee.departmentId().value(), employee.positionId().value(), employee.createdAt(), employee.status());
-        }
-    }
-    record DepartmentRequest(@NotBlank @Size(max = 255) String name,
-                             @NotBlank @Size(max = 255) String costCenterCode) {}
-    record DepartmentResponse(Long id, String name, String costCenterCode) {}
-    record PositionRequest(@NotBlank @Size(max = 255) String title,
-                           @NotBlank @Size(max = 255) String level) {}
-    record PositionResponse(Long id, String title, String level) {}
 
     @Operation(summary = "Lista colaboradores ativos")
     @ApiResponse(responseCode = "200", description = "Lista de colaboradores ativos",

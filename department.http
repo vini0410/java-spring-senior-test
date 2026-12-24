@@ -2,6 +2,7 @@
 # As requisicoes de sucesso criam departamentos e nao fazem limpeza.
 # Execute os blocos no REST Client do VS Code; nao aponte para producao.
 # Erros retornam JSON com status, error e message.
+# name e costCenterCode sao obrigatorios, nao vazios e limitados a 255 caracteres.
 
 @baseUrl = http://localhost:8080/api/v1
 @longNamePart = 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
