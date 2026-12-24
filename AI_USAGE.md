@@ -462,19 +462,25 @@ antes de virarem comportamento.
   e não há endpoint de consulta de histórico nem alertas automáticos. O H2 em
   memória não preserva os eventos após o encerramento.
 
-## 26. Separação de colaboradores — 2026-12-23
+## 26. Separação de colaboradores e schema em produção — 2026-12-23
 
 - O serviço legado foi dividido em modelo de domínio, casos de uso de criação,
   consulta e inativação e portas de persistência e unidade de trabalho. O adaptador
   JPA mantém lock na inativação e grava colaborador e outbox na mesma transação.
   As validações HTTP, os DTOs, os status de erro e a política de eventos foram
   preservados; o formato de e-mail continua validado na interface HTTP.
+- O perfil `prod` passou de `ddl-auto=update` para `validate`; o perfil local
+  mantém `create-drop`. Flyway e scripts continuam pendentes, portanto um banco
+  vazio no perfil de produção não inicia até existir schema compatível.
 - A primeira execução encontrou duas asserções de teste que não consideravam a
   tradução de exceções do adaptador `@Repository`; foram corrigidas para conferir
   a causa. `mvn verify` passou com 59 testes em Java 21 e H2 isolado, incluindo
   rollback por falha da outbox e inativações simultâneas.
 - Em instância própria, foram confirmados os contratos HTTP de criação, busca,
-  inativação, erros e processamento de eventos.
+  inativação, erros e processamento de eventos. O perfil `prod` foi testado
+  contra H2 vazio isolado e recusou a inicialização por ausência de schema;
+  com schema preexistente e dados sintéticos em H2 de arquivo isolado, iniciou,
+  preservou os dados e não emitiu DDL observável.
   PostgreSQL, Java 17 e execução dos roteiros na extensão REST Client não foram
   verificados. Os procedimentos de revisão documental e endpoints foram
   aplicados manualmente; a invocação formal das skills não foi realizada.

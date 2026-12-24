@@ -66,7 +66,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 O código atual é um baseline Spring Boot funcional, reorganizado em pacotes por
 responsabilidade, com separação dos fluxos principais e infraestrutura de
 eventos ainda a evoluir. O perfil local usa H2 com `create-drop`; o perfil de
-produção configura PostgreSQL e `ddl-auto=update`. `DELETE`
+produção configura PostgreSQL e `ddl-auto=validate`. `DELETE`
 inativa o colaborador, e a criação e a inativação gravam eventos na outbox
 transacional para processamento e histórico no banco. Ainda não há migrations;
 o H2 em memória padrão não mantém histórico após o encerramento.

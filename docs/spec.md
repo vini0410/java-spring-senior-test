@@ -106,9 +106,8 @@ permanecem pendentes.
   Não conectar essa validação a produção ou a serviços externos.
 - Usar Flyway com scripts versionados em `src/main/resources/db/migration`, como
   decidido no [ADR 0001](adr/0001-migrations-flyway.md); implementação pendente.
-- Desabilitar evolução automática de schema em produção; aplicar migrations
-  controladas. O Hibernate poderá validar o schema, sem modificá-lo. A
-  configuração atual com `ddl-auto=update` é provisória e ainda precisa mudar.
+- O perfil `prod` usa `ddl-auto=validate`, sem criar nem atualizar o schema.
+  Migrations controladas ainda precisam ser implementadas; banco vazio não inicia.
 - Fornecer Dockerfile e Docker Compose com PostgreSQL; documentar execução local
   com e sem containers.
 - Documentar Swagger/OpenAPI, configuração segura de segredos e observabilidade.
@@ -173,8 +172,8 @@ DTOs, não entidades JPA. A infraestrutura de eventos e outros detalhes do
 desenho alvo ainda precisam evoluir.
 `DELETE` inativa colaboradores e é idempotente; consultas filtram ativos.
 Criação e inativação gravam eventos em outbox na mesma transação; o consumidor
-local registra histórico com deduplicação por ID. O perfil de produção ainda
-configura `ddl-auto=update`; não há migrations nem validação PostgreSQL.
+local registra histórico com deduplicação por ID. O perfil de produção valida
+o schema sem alterá-lo; não há migrations nem validação PostgreSQL.
 
 ## 10. Plano proposto de desenvolvimento incremental
 
@@ -261,7 +260,7 @@ plano não aprova decisões em aberto nem implementa migrations.
    a entidade de banco; adaptar o controller para usar o caso de uso e retornar
    DTOs. Preservar chamadas de colaboradores que dependem de departamento.
 5. **Schema:** implementar migrations Flyway futuramente conforme o ADR 0001.
-   Planejar tanto o banco novo quanto a transição de dados existentes antes de
+   Planejar tanto o banco novo quanto a transição de dados existentes após
    remover `ddl-auto=update`. Testes locais com H2 podem avançar independentemente, mas
    não comprovam a migração de PostgreSQL.
 6. **Documentação e revisão:** atualizar contratos e instruções impactados,
