@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Confirmar Docker
+        run: docker info
+      - name: Executar testes e gerar cobertura
+        run: mvn -B --no-transfer-progress verify
+      - name: Confirmar execução dos testes PostgreSQL
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          suite = ET.parse("target/surefire-reports/TEST-com.senior.infrastructure.persistence.PostgresIntegrationTest.xml").getroot()
+          tests = int(suite.get("tests", "0"))
+          skipped = int(suite.get("skipped", "0"))
+          if tests < 1 or skipped:
+              raise SystemExit(f"Testes PostgreSQL não executados: tests={tests}, skipped={skipped}")
+          PY
+      - name: Publicar relatório de cobertura
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco/
+          if-no-files-found: error
