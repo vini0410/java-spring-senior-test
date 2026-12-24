@@ -343,3 +343,91 @@ antes de virarem comportamento.
 - O relatório existente do Maven registra quatro testes aprovados em H2; não
   houve nova execução da suíte nesta etapa documental. Os links locais dos
   documentos revisados e `git diff --check` passaram.
+
+## 21. Primeiro fluxo: cadastro de departamento — 2026-12-23
+
+- A pedido da pessoa responsável, o primeiro fluxo do plano foi implementado:
+  domínio e invariantes sem framework, porta de entrada, caso de uso, porta de
+  persistência e adaptador JPA transacional. `POST /departments` mantém o DTO
+  e as validações HTTP; os demais fluxos continuam no serviço existente.
+- Foram adicionados testes de domínio, aplicação e integração, além de
+  `department.http`. README, spec e mapa foram atualizados. Não foram
+  implementadas migrations, unicidade ou normalização de departamento.
+- O baseline anterior passou com quatro testes em H2 usando Java 27. Após as mudanças,
+  `mvn verify` passou com 17 testes usando Java 21 e H2 em memória isolado,
+  configurado explicitamente com perfil `local` e `create-drop`. Java 17 em
+  execução não foi verificado. `jdeps` mostrou que as classes compiladas de
+  domínio e aplicação do fluxo dependem apenas do domínio e da biblioteca Java.
+- O endpoint anterior e o atual foram executados em instâncias próprias com H2
+  isolado e comparados em dez cenários: sucesso, duplicação, espaços Unicode,
+  limites, campos ausentes e em branco. Os resultados coincidiram nesses casos.
+  Um script temporário também executou os quatro blocos de `department.http`
+  e os dez de `employee.http`; todos os status esperados passaram. A substituição
+  de referências foi simulada e a extensão REST Client não foi executada.
+- Na primeira versão, o domínio usava `isBlank()`, mas o validador HTTP existente
+  usa `trim()`, com comportamento diferente para alguns espaços Unicode. O
+  domínio foi alinhado ao baseline e recebeu testes de regressão. O primeiro
+  exemplo manual de 256 caracteres tinha apenas 248; foi corrigido e revalidado.
+- As ferramentas de invocação não encontraram `testes-endpoints` nem
+  `revisao-documentacao` nesta sessão. Seus procedimentos foram aplicados
+  manualmente; isso não comprova a invocação formal nem os cenários de avaliação
+  das skills. Swagger, PostgreSQL e migrations continuam não verificados.
+
+## 22. Logs estruturados de chamadas — 2026-12-23
+
+- A pessoa responsável solicitou eventos JSON separados de entrada e saída para
+  controllers e casos de uso, com mascaramento de campos sensíveis conhecidos.
+  Também escolheu registrar somente mensagens de erro explicitamente seguras.
+- Foram adicionados Spring AOP, aspecto para controllers e serviços/casos de uso,
+  filtro de respostas HTTP com erro e configuração Logback. A implementação
+  mascara campos conhecidos em objetos aninhados, não registra headers de
+  `ResponseEntity` e oculta mensagens desconhecidas. README, spec e mapa
+  descrevem os limites de cobertura e privacidade.
+- Uma execução HTTP isolada revelou que o Spring registrava um valor inválido
+  fora do novo logger. As mensagens e stack traces dos loggers
+  `DefaultHandlerExceptionResolver` e `SqlExceptionHelper` foram ocultados,
+  preservando categoria e nível. Outras fontes de log e campos desconhecidos
+  ainda podem expor dados; a proteção não é uma garantia global.
+- `mvn verify` passou com 25 testes em Java 21 e H2 isolado. Uma instância própria
+  confirmou eventos JSON e status 400, 404 e 409, sem os valores sintéticos
+  sensíveis nos logs observados. A instância foi encerrada. A revisão documental
+  foi aplicada manualmente; a invocação formal da skill segue indisponível nesta
+  sessão. Java 17 e PostgreSQL não foram verificados.
+
+## 23. Organização da aplicação e erros padronizados — 2026-12-23
+
+- A pessoa responsável escolheu separar interfaces e implementações por domínio
+  na camada de aplicação, mantendo o adaptador JPA em infraestrutura. As portas
+  de departamento foram movidas para `interfaces/` e os serviços para `impl/`.
+- A pessoa responsável também autorizou padronizar o corpo HTTP de erro. Os
+  handlers retornam `status`, `error` e `message`; o logger usa as mesmas
+  mensagens genéricas, sem registrar a mensagem original da exceção. O fallback
+  cobre o caminho de erro do servidor. Erros fora do controle da aplicação ou
+  após a resposta ser comprometida podem não seguir esse contrato.
+- Foram atualizados README, spec, mapa e roteiros manuais; `errors.http` cobre
+  erros comuns e acessa o fallback diretamente para observar `500`. O teste de
+  exceção inesperada usa uma falha simulada, sem criar endpoint de falha.
+- A primeira execução encontrou um teste inserido dentro de outro método e
+  falhou na compilação; a posição foi corrigida. `mvn verify` passou com 31
+  testes em Java 21 e H2, em cópia temporária da árvore para preservar o build
+  existente. Uma instância própria validou 19 requisições dos três arquivos
+  `.http`, os corpos e logs de 400, 404, 405, 406, 409, 415 e 500. A
+  substituição de variáveis foi simulada; a extensão REST Client não foi testada.
+- A revisão de documentação e os procedimentos de endpoints foram aplicados
+  manualmente; a invocação formal das skills continua indisponível nesta sessão.
+  Logs manuais, outros loggers e campos sensíveis não reconhecidos ainda exigem
+  revisão. PostgreSQL e execução em Java 17 não foram verificados.
+
+## 24. Fluxo de cargo e decisões de colaboradores — 2026-12-23
+
+- O cadastro de cargo passou a usar modelo e validação de domínio, caso de uso
+  e porta independentes de framework e adaptador JPA. O contrato HTTP e o
+  comportamento anterior de validação, valores e duplicidade foram preservados.
+- A primeira execução falhou na compilação porque o teste isolado do controller
+  não fornecia a nova dependência; o teste foi atualizado. `mvn verify` passou
+  depois com 41 testes em Java 21 e H2 isolado, em cópia temporária.
+- Uma instância própria, com porta aleatória e H2 isolado, confirmou os quatro
+  cenários de `position.http` via HTTP; o REST Client do VS Code não foi
+  executado. Foram aplicados manualmente os procedimentos das skills de
+  endpoints e revisão documental; a invocação formal não foi realizada.
+  PostgreSQL, Java 17 e OpenAPI não foram verificados.

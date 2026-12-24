@@ -1,0 +1,43 @@
+# Testes manuais em ambiente local isolado, com dados sinteticos.
+# As requisicoes de sucesso criam cargos e nao fazem limpeza.
+# Execute os blocos no REST Client do VS Code; nao aponte para producao.
+# Erros retornam JSON com status, error e message.
+
+@baseUrl = http://localhost:8080
+@longPart = 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+### Criar cargo — esperado: 201 com id, title e level
+# @name createPosition
+POST {{baseUrl}}/positions
+Content-Type: application/json
+
+{
+  "title": "Analista",
+  "level": "Pleno"
+}
+
+### Criar sem titulo — esperado: 400, message "Requisição inválida."
+POST {{baseUrl}}/positions
+Content-Type: application/json
+
+{
+  "level": "Pleno"
+}
+
+### Criar com nivel em branco — esperado: 400, message "Requisição inválida."
+POST {{baseUrl}}/positions
+Content-Type: application/json
+
+{
+  "title": "Analista",
+  "level": " "
+}
+
+### Criar com titulo de 256 caracteres — esperado: 400, message "Requisição inválida."
+POST {{baseUrl}}/positions
+Content-Type: application/json
+
+{
+  "title": "{{longPart}}{{longPart}}{{longPart}}{{longPart}}",
+  "level": "Pleno"
+}

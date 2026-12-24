@@ -1,4 +1,4 @@
-package com.senior.application.employee;
+package com.senior.application.employee.impl;
 
 import java.time.Instant;
 import java.util.List;
@@ -38,21 +38,6 @@ public class OrganizationService {
                     employee.getDepartment().getId(), employee.getPosition().getId(),
                     employee.getCreatedAt(), employee.getStatus().name());
         }
-    }
-
-    public record DepartmentView(Long id, String name, String costCenterCode) {}
-    public record PositionView(Long id, String title, String level) {}
-
-    @Transactional
-    public DepartmentView createDepartment(String name, String costCenterCode) {
-        Department department = departments.save(new Department(name, costCenterCode));
-        return new DepartmentView(department.getId(), department.getName(), department.getCostCenterCode());
-    }
-
-    @Transactional
-    public PositionView createPosition(String title, String level) {
-        Position position = positions.save(new Position(title, level));
-        return new PositionView(position.getId(), position.getTitle(), position.getLevel());
     }
 
     @Transactional(readOnly = true)

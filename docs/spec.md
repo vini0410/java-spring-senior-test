@@ -60,6 +60,12 @@ pesquisa devem ser documentados no contrato OpenAPI. A implementação atual faz
 busca por nome exato de departamento, ignorando maiúsculas/minúsculas; confirmar
 se essa é a semântica esperada antes de estabilizar o contrato.
 
+Os erros tratados pela aplicação retornam `status`, `error` e `message` em JSON.
+As mensagens são genéricas e compartilhadas com os logs de erro, sem expor
+detalhes da exceção. O README descreve os status principais. Erros após o
+comprometimento da resposta ou fora do controle da aplicação não são garantidos
+nesse formato. OpenAPI ainda não está implementado.
+
 ## 4. Eventos e auditoria
 
 Eventos de domínio obrigatórios:
@@ -104,6 +110,11 @@ retry/alerta, depende de decisão registrada em ADR.
 - Fornecer Dockerfile e Docker Compose com PostgreSQL; documentar execução local
   com e sem containers.
 - Documentar Swagger/OpenAPI, configuração segura de segredos e observabilidade.
+- O logger atual registra entrada e saída de controllers e serviços/casos de uso
+  Spring em eventos JSON separados, com mascaramento por nome de campos
+  conhecidos e mensagens de erro genéricas por status. A implementação e
+  seus limites de privacidade, proxies e logs de framework estão no README;
+  ela não garante proteção de dados em todos os logs ou campos futuros.
 
 ## 6. Verificação
 
@@ -148,12 +159,14 @@ restritas. Usar valores sintéticos em exemplos e evidências.
 
 ## 9. Estado do código observado em 2026-12-23
 
-O baseline tem uma aplicação Spring Boot funcional organizada sob `com.senior`.
-As entidades e os repositórios JPA ficam em infraestrutura, o evento em domínio,
-o serviço em aplicação e o controller em interfaces; isso ainda não constitui
-uma arquitetura hexagonal completa. O serviço usa diretamente repositórios e
-entidades JPA, Spring Events e exceções HTTP, e ainda faltam portas e adaptadores.
-Os cadastros REST retornam representações, não as entidades JPA.
+Os cadastros de departamento e cargo usam modelos e invariantes de domínio,
+casos de uso e portas sem dependência de framework, além de adaptadores JPA
+transacionais. O controller retorna DTOs, preservando os contratos
+`POST /departments` e `POST /positions`; não foram adotadas regras novas de
+unicidade ou normalização para esses cadastros. As rotas de colaboradores usam
+`OrganizationService`, que depende diretamente de JPA, Spring Events e exceções
+HTTP. A arquitetura hexagonal do sistema ainda está incompleta. Os cadastros
+REST retornam representações, não as entidades JPA.
 O colaborador tem apenas o status `ACTIVE`, `DELETE` faz exclusão física, o
 listener Spring apenas registra o evento de criação, não há tabela de histórico
 nem outbox, e o perfil de produção configura `ddl-auto=update`. Esses pontos são
@@ -176,10 +189,10 @@ produzir um fluxo executável.
 2. **Primeiro fluxo — proposta: cadastro de departamento:** modelar apenas os
    invariantes confirmados, criar caso de uso e portas, persistência e adaptação
    HTTP de `POST /departments`, sem mudar seu contrato inadvertidamente. Exercer
-   o fluxo completo antes de iniciar outro domínio. O código existente pode ser
-   reutilizado ou substituído gradualmente; a escolha deste domínio ainda é proposta.
-3. **Cargo:** repetir o ciclo para `POST /positions`, utilizando a infraestrutura
-   já validada, sem definir regras de negócio ainda não confirmadas.
+   o fluxo completo antes de iniciar outro domínio. O cadastro de departamento
+   foi implementado nesse recorte e aguarda revisão humana.
+3. **Cargo:** o ciclo de `POST /positions` foi implementado sem adicionar regras
+   de negócio ainda não confirmadas e aguarda revisão humana.
 4. **Colaborador:** integrar as referências a departamento e cargo; evoluir
    criação, listagem e busca. Confirmar política de e-mail e pesquisa antes de
    alterar suas semânticas. Definir o ciclo de vida antes de mudar `DELETE` ou
@@ -221,13 +234,14 @@ antes de serem tratadas como garantias.
 
 **Objetivo:** percorrer um fluxo vertical executável de `POST /departments`,
 da validação HTTP ao armazenamento e resposta, antes de aplicar o mesmo processo
-aos demais contextos. Este plano não autoriza implementação nem aprova decisões
-em aberto.
+aos demais contextos. O recorte foi implementado e aguarda revisão humana; o
+plano não aprova decisões em aberto nem implementa migrations.
 
 ### Contrato do baseline a preservar
 
-- Entrada JSON com `name` e `costCenterCode`, ambos obrigatórios, não vazios nem
-  compostos somente por espaços, com no máximo 255 caracteres cada.
+- Entrada JSON com `name` e `costCenterCode`, ambos obrigatórios, não vazios
+  após `String.trim()` e com no máximo 255 caracteres cada. O validador atual
+  não considera todos os espaços Unicode equivalentes; os valores são preservados.
 - Em caso de sucesso, resposta `201` com `id`, `name` e `costCenterCode`; a
   persistência gera o identificador. Entrada inválida retorna `400`.
 - O baseline não define unicidade ou normalização desses campos. Não introduzir

@@ -4,6 +4,7 @@
 # Confirme que cada cadastro retornou 201 antes de executar os blocos dependentes.
 # Antes de excluir, confira se o ID resolvido pertence ao colaborador deste teste.
 # Troque o e-mail antes de repetir o fluxo em um banco que ainda contenha o registro.
+# Erros retornam JSON com status, error e message.
 
 @baseUrl = http://localhost:8080
 @employeeEmail = employee.manual@example.com
@@ -40,7 +41,7 @@ Content-Type: application/json
   "positionId": {{createPosition.response.body.$.id}}
 }
 
-### Criar colaborador com e-mail duplicado — esperado: 409
+### Criar colaborador com e-mail duplicado — esperado: 409, message "Conflito com os dados existentes."
 POST {{baseUrl}}/employees
 Content-Type: application/json
 
@@ -57,10 +58,10 @@ GET {{baseUrl}}/employees
 ### Buscar por departamento — esperado: 200 e colaborador criado
 GET {{baseUrl}}/employees/search?department=RH
 
-### Buscar sem departamento — esperado: 400
+### Buscar sem departamento — esperado: 400, message "Requisição inválida."
 GET {{baseUrl}}/employees/search
 
-### Criar colaborador com e-mail invalido — esperado: 400
+### Criar colaborador com e-mail invalido — esperado: 400, message "Requisição inválida."
 POST {{baseUrl}}/employees
 Content-Type: application/json
 
@@ -74,5 +75,5 @@ Content-Type: application/json
 ### Excluir o colaborador criado — esperado: 204; exclusao fisica
 DELETE {{baseUrl}}/employees/{{createEmployee.response.body.$.id}}
 
-### Excluir novamente — esperado: 404
+### Excluir novamente — esperado: 404, message "Recurso não encontrado."
 DELETE {{baseUrl}}/employees/{{createEmployee.response.body.$.id}}

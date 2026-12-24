@@ -1,0 +1,24 @@
+# Testes manuais de respostas de erro em ambiente local isolado.
+# Nao aponte para producao. Estes blocos nao criam nem excluem dados.
+# Os corpos de erro devem conter status, error e message.
+
+@baseUrl = http://localhost:8080
+
+### Rota inexistente — esperado: 404, message "Recurso não encontrado."
+GET {{baseUrl}}/rota-inexistente-para-teste
+
+### Metodo nao permitido — esperado: 405, message "Método não permitido."
+GET {{baseUrl}}/departments
+
+### Tipo de conteudo nao suportado — esperado: 415, message "Tipo de conteúdo não suportado."
+POST {{baseUrl}}/departments
+Content-Type: text/plain
+
+conteudo-invalido
+
+### Formato de resposta nao aceito — esperado: 406, message "Formato de resposta não aceito."
+GET {{baseUrl}}/employees
+Accept: application/xml
+
+### Fallback sem contexto de erro — esperado: 500, message "Erro interno do servidor."
+GET {{baseUrl}}/error
