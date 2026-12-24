@@ -198,8 +198,8 @@ está fora do escopo desta entrega.
 - `AI_USAGE.md`: registro factual do uso de agentes, decisões, intervenções,
   prompts, verificações, limites e métricas conhecidas.
 - `docs/agent-kit/`: catálogo e cenários de avaliação das skills.
-  `docs/ai-sessions/` contém evidência sanitizada em trechos; exportações
-  integrais continuam pendentes.
+  `docs/ai-sessions/` contém trechos sanitizados, inclusive um extrato
+  selecionado dos eventos da sessão; não são sessões integrais.
 - `README.md`: manter arquitetura, build, execução local/Docker, API, Swagger,
   banco padrão, eventos, skills e link para `AI_USAGE.md` atualizados.
 

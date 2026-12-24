@@ -164,7 +164,8 @@ Alertas e DLQ não estão implementados.
 - Testes de API para validação de entrada, respostas e cenários de erro.
 - Limiares automáticos de cobertura, regras de dependência entre camadas e
   análise estática são melhorias possíveis, não critérios definidos para esta
-  entrega.
+  entrega. O [catálogo do kit](agent-kit/skills-catalog.md) diferencia os
+  guardrails existentes de propostas para evolução de contratos.
 - Manter uma verificação de skills com mudanças de exemplo e critérios
   verificáveis, além dos testes do produto.
 
@@ -187,18 +188,20 @@ alertas, transição de bancos existentes, paginação e definições adicionais
 busca ou e-mail. Isso não altera as regras já implementadas nem torna a API
 adequada para exposição externa ou dados reais.
 
-Permanecem para validação da entrega: evidências sanitizadas e registro factual
-de um prompt falho reescrito. A pessoa responsável aprovou a publicação Kafka,
-uma das tecnologias citadas nos requisitos; a revisão final cabe ao avaliador.
+Permanecem para validação da entrega: suficiência das evidências sanitizadas e
+registro factual de uma instrução ou prompt falho e sua reescrita. A pessoa
+responsável aprovou a publicação Kafka, uma das tecnologias citadas nos
+requisitos; a revisão final cabe ao avaliador.
 A execução do CI é uma verificação de diferencial, não uma exigência de
 produção. O Compose atualizado foi validado localmente; o CI atualizado ainda
 precisa ser executado no GitHub.
 
 ### Retomar após a organização dos PRs
 
-- **Kit de IA:** complementar as evidências sanitizadas e registrar um prompt
-  que falhou e sua reescrita, somente com evidência real. A avaliação
-  reproduzível da qualidade das skills é um diferencial ainda não comprovado.
+- **Kit de IA:** revisar as evidências sanitizadas e a suficiência do registro
+  de instrução ou prompt falho e sua reescrita, somente com evidência real. Há
+  um ensaio controlado parcial das duas skills em `docs/agent-kit/`, sem
+  avaliação independente; qualidade ao longo do tempo continua sem comprovação.
 - **Entrega e diferenciais:** concluir a revisão humana. O diagrama da
   arquitetura atual está em [architecture.md](architecture.md). A visibilidade
   do repositório foi confirmada como pública em 2026-12-24; confirme-a novamente

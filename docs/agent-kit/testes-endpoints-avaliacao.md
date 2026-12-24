@@ -67,3 +67,41 @@ ou requisitos ainda não implementados. A skill não foi invocada formalmente
 nessa execução; os cenários de avaliação acima, especialmente a comparação de
 regra alterada e a manutenção dos arquivos `.http`, continuam pendentes de
 execução por um agente.
+
+## Ensaio controlado conjunto — 2026-12-24
+
+Foi aplicada a skill em uma cópia descartável com a alteração sintética e o
+procedimento descritos na [avaliação de documentação](revisao-documentacao-avaliacao.md#ensaio-controlado-conjunto--2026-12-24).
+O SHA-256 de `.github/skills/testes-endpoints/SKILL.md` era
+`2b7fa106c45d27429495c5f9865a8e612e96bf775244e20618ff3eb33350a4f1`.
+O mesmo agente preparou e executou o ensaio, sem avaliação cega. Ele adapta os
+cenários 4 e 8: altera status em vez de regra de campo e não comprova todos os
+casos desses cenários.
+
+| Rota e fonte | Versões e resultado |
+| --- | --- |
+| `POST /departments`; `OrganizationController.java:131-145` | Baseline `201`; índice `200`; árvore `202`. As diferenças do índice e da árvore foram examinadas separadamente. |
+| `OrganizationIntegrationTest.java:65-68` | Um teste MockMvc com H2 em memória executou a árvore e falhou intencionalmente: esperava `201`, recebeu `202`. Não executou o índice. |
+| `department.http:9` e README | Na cópia, o status esperado no roteiro e as duas menções ao departamento no README foram atualizados para `202`; os três blocos de erro do roteiro foram preservados, sem executá-los. |
+| Anotação OpenAPI no controller e `docs/spec.md` seção 11 | Permaneceram, respectivamente, em `200` e no baseline `201`; são divergências relatadas, não correções de código ou decisões aprovadas. |
+
+O teste usou Java 21, perfil local, H2 em memória, Flyway desativado e
+polling/consumidor Kafka desativados. A execução abaixo terminou com **um teste,
+uma falha esperada**, sem erros ou testes ignorados:
+
+```sh
+mvn -B --no-transfer-progress \
+  '-Dtest=OrganizationIntegrationTest#createsDepartmentAndPositionWithUnchangedResponseFields' \
+  -Dspring.profiles.active=local \
+  '-Dspring.datasource.url=jdbc:h2:mem:skill_review_fixture;DB_CLOSE_DELAY=-1' \
+  -Dspring.datasource.driver-class-name=org.h2.Driver \
+  -Dspring.datasource.username=sa -Dspring.datasource.password= \
+  -Dspring.jpa.hibernate.ddl-auto=create-drop -Dspring.flyway.enabled=false \
+  -Doutbox.polling.enabled=false -Dspring.kafka.listener.auto-startup=false test
+```
+
+Apenas a resposta de sucesso foi exercitada; validações e outros endpoints não
+foram reexecutados. O arquivo `.http` não foi executado no REST Client e o
+OpenAPI gerado não foi consultado. A skill não modificou testes automatizados
+nem código de aplicação. Os demais cenários seguem sem avaliação controlada;
+este ensaio parcial não mede eficácia geral nem evolução ao longo do tempo.

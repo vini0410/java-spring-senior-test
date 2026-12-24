@@ -49,11 +49,12 @@ colaboradores, segredos ou informações internas restritas.
 | Leitura das regras fornecidas e desenho de `/docs` | Agente livre e pessoa responsável | Converter requisitos em PRD/spec e identificar decisões em aberto |
 | Criação deste diário | Ambos | Preservar o fluxo observado e separar fatos de propostas |
 | Revisão de documentação | Agente seguindo manualmente a skill `revisao-documentacao` | Comparar mudanças Git e contratos; manter revisão humana |
+| Mapeamento de endpoints e roteiros | Agente, com `testes-endpoints`; revisão humana pendente | Relacionar regras, testes e arquivos HTTP; veja as seções 16–19 e 30 |
 
 Os commits disponíveis para a etapa inicial são `79c0595` (aplicação e perfis),
 `02a59b8` (testes de integração e documentação) e `5b3492d` (consistência de
-timestamps). Não há PR ou exportação de sessão preservada no diretório de
-evidências neste momento.
+timestamps). Não havia PR ou exportação de sessão preservada no diretório de
+evidências naquela etapa; para registros posteriores, veja a seção 44.
 
 ## 3. Decisões
 
@@ -120,10 +121,18 @@ evidências neste momento.
 
 ## 5. Evolução das skills
 
-O baseline foi produzido antes da criação de skills. Posteriormente foi criada
-`revisao-documentacao`, descrita na seção 12; os demais recortes seguem em
-avaliação. Ainda não há versões inicial e final da skill a comparar. Não declarar
-eficácia antes de avaliá-la em mudanças reais e verificáveis.
+O baseline foi produzido antes da criação de skills. `revisao-documentacao` foi
+criada para confrontar mudanças e documentos; a revisão inicial foi manual
+(seção 12). Não foi identificada uma falha comprovada da primeira versão seguida
+de ajuste.
+
+`testes-endpoints` surgiu para mapear e testar rotas (seção 16). Sua primeira
+versão não previa manter `.http`; após o pedido humano, as instruções foram
+ampliadas com roteiros e referências às respostas (seções 17–19). A mudança
+ocorreu antes de `bc0af99`, que já contém a versão ampliada. A seção 44 aponta
+os eventos históricos e distingue lacuna de escopo de falha de execução.
+Os dois recortes e seus limites de avaliação estão no
+[catálogo](docs/agent-kit/skills-catalog.md).
 
 ## 6. Prompts e skills da etapa inicial
 
@@ -167,7 +176,8 @@ antes de virarem comportamento.
   registram mudanças, mas não fornecem uma medição confiável de autoria por
   ferramenta.
 - Tokens/custo em USD: indisponíveis no histórico.
-- Sessões exportadas: nenhuma preservada até agora.
+- Sessões exportadas na etapa inicial: nenhuma preservada; veja a seção 44
+  para o extrato posterior.
 
 ## 10. O que eu faria diferente
 
@@ -745,9 +755,9 @@ um prompt falho. Esse requisito do diário continua pendente.
   [`docs/ai-sessions/2026-12-24-compose.md`](docs/ai-sessions/2026-12-24-compose.md)
   registra o pedido e os resultados observados sem portas ou caminhos locais.
   Não é exportação integral e não comprova um prompt falho reescrito.
-- A revisão documental inclui o novo arquivo e seus vínculos; avaliação
-  controlada das skills, exportações integrais sanitizadas e revisão humana
-  continuam pendentes.
+- Naquela etapa, a revisão documental incluiu o novo arquivo e seus vínculos;
+  avaliação controlada das skills, evidências adicionais e revisão humana
+  ainda estavam pendentes.
 
 ## 42. Outbox com Kafka — 2026-12-24
 
@@ -789,3 +799,68 @@ um prompt falho. Esse requisito do diário continua pendente.
   estava vazio. Links locais, sintaxe YAML e Compose e `git diff --check` foram
   conferidos. A skill não substitui a revisão humana. Nenhum commit foi criado
   para a refatoração.
+
+## 43. Avaliação controlada parcial das skills — 2026-12-24
+
+- Após autorização, a integração Kafka foi commitada como `a049e9b`. Para o
+  próximo passo, o agente preparou uma cópia Git descartável desse commit,
+  com alteração sintética staged e outra unstaged no mesmo controller. A
+  árvore e o índice reais não foram usados para criar o cenário.
+- O agente aplicou `revisao-documentacao` e depois `testes-endpoints`. A
+  primeira identificou a diferença entre índice, árvore, README, anotação
+  OpenAPI, roteiro manual, spec e teste existente. A segunda atualizou somente
+  o roteiro e o README da cópia e preservou os blocos de erro; deixou relatadas
+  as divergências em código e spec, sem aprovar a mudança de contrato.
+- O teste MockMvc selecionado foi executado na cópia, com H2 em memória e
+  polling/consumidor Kafka desativados: uma falha esperada, pois esperava `201`
+  e recebeu `202`. O índice não foi executado; o REST Client e o OpenAPI gerado
+  não foram verificados. Comandos, versões, relatório e limites estão nos
+  arquivos de avaliação em `docs/agent-kit/`.
+- O próprio agente criou o cenário e conhecia os resultados esperados; não houve
+  avaliação cega, independente ou de qualidade ao longo do tempo. Não houve
+  subagente. Naquela etapa, os demais cenários continuavam pendentes, e os trechos
+  existentes não comprovavam um prompt falho reescrito.
+- A skill `revisao-documentacao` também foi aplicada a estas atualizações
+  documentais; a revisão não substitui testes ou revisão humana.
+
+## 44. Auditoria do kit de skills — 2026-12-24
+
+- A pedido da pessoa responsável, o agente confrontou o enunciado, as skills,
+  o diário, os commits e os eventos disponíveis da sessão. O catálogo foi
+  ampliado com recortes, relação com ADRs, instruções de uso, permissões,
+  privacidade, salvaguardas, evidências e limites. Nenhuma skill foi criada
+  ou alterada.
+- Os eventos locais mostram que a primeira instrução de `testes-endpoints` não
+  incluía manutenção de `.http`; após o pedido humano, ela foi ampliada. O
+  primeiro roteiro também exigia cópia de IDs antes do ajuste para referências.
+  Isso demonstra uma lacuna de escopo e sua correção, não uma falha observada
+  de execução da skill original. A primeira versão não estava em commit
+  separado; `bc0af99` já contém a versão ampliada.
+- Foi gerado um extrato selecionado e sanitizado em
+  [`docs/ai-sessions/2026-12-23-skills-extrato.jsonl`](docs/ai-sessions/2026-12-23-skills-extrato.jsonl),
+  com mensagens reais e trechos literais dos patches, sem outros metadados.
+  Não é sessão integral. O enunciado pede sessões exportadas sanitizadas, mas
+  não exige exportação integral; a suficiência do extrato cabe à revisão humana.
+- Não foi localizada evidência equivalente de falha da primeira versão de
+  `revisao-documentacao`. A suficiência da lacuna de escopo de endpoints como
+  exemplo de instrução falha e reescrita também requer revisão humana; não se
+  deve apresentá-la como falha de execução comprovada.
+- O agente realizou a análise diretamente, sem subagente nesta etapa. A skill
+  `revisao-documentacao` foi aplicada à atualização, sem substituir testes ou
+  revisão humana.
+- Os 12 registros do extrato foram comparados aos eventos locais; destinos de
+  links, commits, merge do PR e snapshots das skills foram conferidos.
+  `git diff --check` passou. A suíte da aplicação não foi repetida para esta
+  alteração documental.
+
+## 45. Evolução das skills e guardrails — 2026-12-24
+
+- A pedido da pessoa responsável, foram documentados caminhos possíveis para
+  evolução de cada skill e guardrails de contratos HTTP, eventos, persistência,
+  CI e revisão. O catálogo distingue controles existentes de propostas ainda
+  não implementadas, sem aprovar novas políticas ou criar novas skills.
+- O agente conferiu o workflow e testes existentes para não apresentar
+  cobertura completa, proteção de branch ou compatibilidade automática como
+  fatos. A skill `revisao-documentacao` foi aplicada; não houve subagente.
+- Os destinos locais dos links e `git diff --check` passaram. A suíte da
+  aplicação não foi repetida, pois a mudança é documental.
