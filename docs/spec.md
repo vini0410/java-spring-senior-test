@@ -152,7 +152,9 @@ a esclarecer.
 - Testcontainers exercita migration e fluxo de colaboradores/outbox em
   PostgreSQL descartável; sem runtime compatível os testes são ignorados.
   JaCoCo gera relatório em `target/site/jacoco/`; CI verifica que os testes de
-  PostgreSQL não foram ignorados.
+  PostgreSQL não foram ignorados. O checkout configura `GIT_DEFAULT_HASH=sha256`
+  para o formato de objetos deste repositório; a execução ajustada no GitHub
+  ainda precisa ser validada.
 - Testes de API para validação de entrada, respostas e cenários de erro.
 - Limiares automáticos de cobertura, regras de dependência entre camadas e
   análise estática são melhorias possíveis, não critérios definidos para esta

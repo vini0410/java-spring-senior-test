@@ -9,6 +9,8 @@ Execute os testes com `mvn test`.
 PostgreSQL descartável e exigem um runtime compatível com Docker; quando não
 disponível, são ignorados e isso aparece no resultado do Maven. O CI exige que
 esses testes executem, sem ignorá-los. Nunca configure testes para um banco real.
+O checkout do CI configura `GIT_DEFAULT_HASH=sha256`, pois o repositório usa
+objetos Git SHA-256; a execução ajustada no GitHub ainda precisa ser validada.
 
 ## Organização e estado
 

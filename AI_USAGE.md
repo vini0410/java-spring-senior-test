@@ -680,3 +680,19 @@ um prompt falho. Esse requisito do diário continua pendente.
   runtime Docker compatível. Nenhum banco iniciado pela pessoa responsável foi
   utilizado; CI no GitHub e Compose completo permanecem sem validação nesta
   sessão.
+
+## 38. Checkout do CI e formato Git — 2026-12-24
+
+- As execuções de push e PR falharam no `actions/checkout@v4`, antes dos testes.
+  O runner inicializou um repositório SHA-1, enquanto este repositório usa
+  objetos SHA-256; o fetch por nome também informou incompatibilidade entre
+  os formatos.
+- Em repositórios temporários isolados, o fetch dos mesmos commits falhou com
+  SHA-1 e passou com SHA-256. `GIT_DEFAULT_HASH=sha256` também inicializou um
+  repositório SHA-256 e permitiu buscar e fazer checkout dos commits de push e
+  do merge do PR. A simulação usou Git local, não executou a action do GitHub.
+- O workflow foi ajustado para definir essa variável apenas no checkout. A
+  sintaxe YAML e o valor da variável foram conferidos com parser temporário;
+  `actionlint` não estava disponível. A skill `revisao-documentacao` foi
+  invocada; a execução ajustada do workflow no GitHub e seus testes ainda
+  precisam ser validados.
