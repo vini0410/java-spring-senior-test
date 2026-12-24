@@ -60,6 +60,12 @@ pesquisa devem ser documentados no contrato OpenAPI. A implementação atual faz
 busca por nome exato de departamento, ignorando maiúsculas/minúsculas; confirmar
 se essa é a semântica esperada antes de estabilizar o contrato.
 
+Os erros tratados pela aplicação retornam `status`, `error` e `message` em JSON.
+As mensagens são genéricas e compartilhadas com os logs de erro, sem expor
+detalhes da exceção. O README descreve os status principais. Erros após o
+comprometimento da resposta ou fora do controle da aplicação não são garantidos
+nesse formato. OpenAPI ainda não está implementado.
+
 ## 4. Eventos e auditoria
 
 Eventos de domínio obrigatórios:
@@ -104,6 +110,11 @@ retry/alerta, depende de decisão registrada em ADR.
 - Fornecer Dockerfile e Docker Compose com PostgreSQL; documentar execução local
   com e sem containers.
 - Documentar Swagger/OpenAPI, configuração segura de segredos e observabilidade.
+- O logger atual registra entrada e saída de controllers e serviços/casos de uso
+  Spring em eventos JSON separados, com mascaramento por nome de campos
+  conhecidos e mensagens de erro genéricas por status. A implementação e
+  seus limites de privacidade, proxies e logs de framework estão no README;
+  ela não garante proteção de dados em todos os logs ou campos futuros.
 
 ## 6. Verificação
 

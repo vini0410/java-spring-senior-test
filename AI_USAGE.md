@@ -372,3 +372,48 @@ antes de virarem comportamento.
   `revisao-documentacao` nesta sessão. Seus procedimentos foram aplicados
   manualmente; isso não comprova a invocação formal nem os cenários de avaliação
   das skills. Swagger, PostgreSQL e migrations continuam não verificados.
+
+## 22. Logs estruturados de chamadas — 2026-12-23
+
+- A pessoa responsável solicitou eventos JSON separados de entrada e saída para
+  controllers e casos de uso, com mascaramento de campos sensíveis conhecidos.
+  Também escolheu registrar somente mensagens de erro explicitamente seguras.
+- Foram adicionados Spring AOP, aspecto para controllers e serviços/casos de uso,
+  filtro de respostas HTTP com erro e configuração Logback. A implementação
+  mascara campos conhecidos em objetos aninhados, não registra headers de
+  `ResponseEntity` e oculta mensagens desconhecidas. README, spec e mapa
+  descrevem os limites de cobertura e privacidade.
+- Uma execução HTTP isolada revelou que o Spring registrava um valor inválido
+  fora do novo logger. As mensagens e stack traces dos loggers
+  `DefaultHandlerExceptionResolver` e `SqlExceptionHelper` foram ocultados,
+  preservando categoria e nível. Outras fontes de log e campos desconhecidos
+  ainda podem expor dados; a proteção não é uma garantia global.
+- `mvn verify` passou com 25 testes em Java 21 e H2 isolado. Uma instância própria
+  confirmou eventos JSON e status 400, 404 e 409, sem os valores sintéticos
+  sensíveis nos logs observados. A instância foi encerrada. A revisão documental
+  foi aplicada manualmente; a invocação formal da skill segue indisponível nesta
+  sessão. Java 17 e PostgreSQL não foram verificados.
+
+## 23. Organização da aplicação e erros padronizados — 2026-12-23
+
+- A pessoa responsável escolheu separar interfaces e implementações por domínio
+  na camada de aplicação, mantendo o adaptador JPA em infraestrutura. As portas
+  de departamento foram movidas para `interfaces/` e os serviços para `impl/`.
+- A pessoa responsável também autorizou padronizar o corpo HTTP de erro. Os
+  handlers retornam `status`, `error` e `message`; o logger usa as mesmas
+  mensagens genéricas, sem registrar a mensagem original da exceção. O fallback
+  cobre o caminho de erro do servidor. Erros fora do controle da aplicação ou
+  após a resposta ser comprometida podem não seguir esse contrato.
+- Foram atualizados README, spec, mapa e roteiros manuais; `errors.http` cobre
+  erros comuns e acessa o fallback diretamente para observar `500`. O teste de
+  exceção inesperada usa uma falha simulada, sem criar endpoint de falha.
+- A primeira execução encontrou um teste inserido dentro de outro método e
+  falhou na compilação; a posição foi corrigida. `mvn verify` passou com 31
+  testes em Java 21 e H2, em cópia temporária da árvore para preservar o build
+  existente. Uma instância própria validou 19 requisições dos três arquivos
+  `.http`, os corpos e logs de 400, 404, 405, 406, 409, 415 e 500. A
+  substituição de variáveis foi simulada; a extensão REST Client não foi testada.
+- A revisão de documentação e os procedimentos de endpoints foram aplicados
+  manualmente; a invocação formal das skills continua indisponível nesta sessão.
+  Logs manuais, outros loggers e campos sensíveis não reconhecidos ainda exigem
+  revisão. PostgreSQL e execução em Java 17 não foram verificados.

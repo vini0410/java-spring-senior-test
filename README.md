@@ -54,6 +54,18 @@ O colaborador criado recebe `createdAt` e status `ACTIVE`. `DELETE /employees/{i
 remove o colaborador e retorna `204`. Dados inválidos retornam `400`, referências ou
 colaboradores inexistentes retornam `404` e e-mail duplicado retorna `409`.
 
+Erros tratados pela aplicação retornam JSON com `status`, `error` e `message`,
+sem detalhes da exceção. Por exemplo:
+
+```json
+{"status":404,"error":"Not Found","message":"Recurso não encontrado."}
+```
+
+As mensagens padrão incluem `400`: "Requisição inválida.", `404`: "Recurso não
+encontrado.", `409`: "Conflito com os dados existentes." e `500`: "Erro interno
+do servidor.". Outros status têm mensagens genéricas apropriadas. O corpo de
+erro mudou em relação ao baseline anterior; os status existentes foram mantidos.
+
 O arquivo [`employee.http`](employee.http) contém requisições manuais para os
 endpoints de colaboradores e os cadastros necessários. No REST Client do VS Code,
 execute os blocos em ordem: os IDs vêm das respostas dos cadastros anteriores.
@@ -61,11 +73,44 @@ Use um ambiente local isolado e confirme o ID antes de excluir. As requisições
 criam dados e fazem exclusão física.
 [`department.http`](department.http) contém cenários manuais de sucesso e
 validação do cadastro de departamento; os sucessos também criam dados.
+[`errors.http`](errors.http) exercita respostas de erro sem criar ou excluir dados;
+o cenário `500` consulta o fallback diretamente, sem simular uma falha interna.
 
 Após o commit da criação, um `EmployeeCreatedEvent` é entregue assincronamente a
 listeners Spring; o listener incluído registra o ID do colaborador. A entrega é
 em memória, sem garantia de persistência ou nova tentativa após falhas. Outros
 listeners podem ser adicionados sem alterar o serviço.
+
+## Logs de chamadas
+
+Controllers REST e métodos públicos de beans de aplicação com nomes terminados em
+`Service` ou `UseCase` geram eventos JSON separados de entrada e saída, com
+`invocationId` para correlacioná-los. Exceções interceptadas geram evento
+próprio; respostas HTTP com status de erro ao fim da cadeia de filtros também
+registram o status, inclusive validações anteriores ao controller. Os logs
+manuais existentes continuam independentes.
+
+Exemplo de evento de entrada (valores sintéticos):
+
+```json
+{"timestamp":"2026-01-01T00:00:00Z","event":"input","layer":"usecase","class":"com.senior.application.department.impl.CreateDepartmentService","method":"create","invocationId":"exemplo","data":{"name":"[REDACTED]","costCenterCode":"100"}}
+```
+
+O logger mascara campos sensíveis conhecidos, como nomes, e-mails, `id`,
+`employeeId`, senhas e tokens, inclusive em objetos e listas aninhados. Outros
+identificadores, como `departmentId`, não são mascarados. Headers de
+`ResponseEntity` não são registrados. Os eventos de erro usam as mesmas
+mensagens genéricas do contrato HTTP, não a mensagem original da exceção.
+Por segurança, as mensagens e stack traces de `DefaultHandlerExceptionResolver`
+e `SqlExceptionHelper` também são ocultados, preservando categoria e nível.
+
+O mascaramento depende dos nomes de campos conhecidos: dados sensíveis em campos
+desconhecidos ou strings livres, outros loggers e logs manuais podem não ser
+protegidos. Revise os campos ao adicionar DTOs e antes de usar dados reais. O
+aspecto depende de proxies Spring; chamadas internas na mesma classe e métodos
+privados não são interceptados. Validações anteriores ao controller registram o
+status HTTP, não o corpo. A serialização e os eventos podem aumentar o custo de
+execução e o volume de logs.
 
 ## Requisitos do projeto
 

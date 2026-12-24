@@ -1,0 +1,102 @@
+package com.senior.interfaces.rest.v1;
+
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.senior.application.department.interfaces.CreateDepartment;
+import com.senior.application.employee.impl.OrganizationService;
+import com.senior.infrastructure.web.ApiExceptionHandler;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.annotation.ResponseStatus;
+
+class ApiExceptionHandlerTest {
+    private final CreateDepartment department = mock(CreateDepartment.class);
+    private final OrganizationService organization = mock(OrganizationService.class);
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.standaloneSetup(new OrganizationController(organization, department))
+                .setControllerAdvice(new ApiExceptionHandler()).build();
+    }
+
+    @Test
+    void returnsStandardBadRequestForValidationAndMalformedJson() throws Exception {
+        for (String body : new String[]{"{\"costCenterCode\":\"100\"}", "{invalid"}) {
+            mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.error").value("Bad Request"))
+                    .andExpect(jsonPath("$.message").value("Requisição inválida."));
+        }
+        mvc.perform(get("/employees/search"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Requisição inválida."));
+    }
+
+    @Test
+    void hidesDetailsInNotFoundAndUnexpectedErrors() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "synthetic-secret"))
+                .when(organization).deleteEmployee(12L);
+        mvc.perform(delete("/employees/12"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Recurso não encontrado."))
+                .andExpect(content().string(not(containsString("synthetic-secret"))));
+
+        when(department.create(anyString(), anyString()))
+                .thenThrow(new IllegalStateException("synthetic-secret"));
+        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"RH\",\"costCenterCode\":\"100\"}"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.message").value("Erro interno do servidor."))
+                .andExpect(content().string(not(containsString("synthetic-secret"))));
+    }
+
+    @Test
+    void preservesFrameworkStatusAndAllowHeader() throws Exception {
+        mvc.perform(get("/departments"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("POST")))
+                .andExpect(jsonPath("$.message").value("Método não permitido."));
+        mvc.perform(post("/departments").contentType(MediaType.TEXT_PLAIN).content("invalid"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.message").value("Tipo de conteúdo não suportado."));
+        mvc.perform(get("/employees").accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("Formato de resposta não aceito."));
+    }
+
+    @Test
+    void preservesAnnotatedStatusWithoutExposingReason() throws Exception {
+        when(department.create(anyString(), anyString())).thenThrow(new AnnotatedFailure());
+        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"RH\",\"costCenterCode\":\"100\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message").value("Muitas requisições."))
+                .andExpect(content().string(not(containsString("synthetic-secret"))));
+    }
+
+    @ResponseStatus(value = HttpStatus.TOO_MANY_REQUESTS, reason = "synthetic-secret")
+    private static class AnnotatedFailure extends RuntimeException {}
+}
