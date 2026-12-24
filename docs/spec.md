@@ -34,6 +34,8 @@ src/main/java/<package>/
 O domínio define invariantes e contratos próprios. A camada de aplicação
 coordena casos de uso e transações. Adaptadores REST e infraestrutura implementam
 as portas, sem fazer entidades JPA atravessarem a API.
+O [diagrama da arquitetura implementada](architecture.md) distingue esse
+estado do desenho proposto nesta seção.
 
 ## 2. Modelo e invariantes iniciais
 
@@ -125,8 +127,10 @@ a esclarecer.
   isolado.
 - Fornecer Dockerfile e dois modos Docker Compose com PostgreSQL: banco isolado
   para aplicação local e banco com aplicação em containers. Implementados,
-  com sintaxe Compose validada por `docker compose config`; build e execução
-  Docker não foram validados neste ambiente.
+  com sintaxe Compose validada por `docker compose config`. Build e execução
+  do Compose completo foram validados com Podman rootless e API compatível com
+  Docker, incluindo migration e fluxo HTTP em banco descartável; o daemon
+  Docker padrão não foi validado.
 - Os arquivos Compose usam valores padrão locais para conveniência; não são
   credenciais para ambientes compartilhados. Em `prod`, Flyway aplica a
   migration antes de Hibernate validar o schema.
@@ -153,8 +157,9 @@ a esclarecer.
   PostgreSQL descartável; sem runtime compatível os testes são ignorados.
   JaCoCo gera relatório em `target/site/jacoco/`; CI verifica que os testes de
   PostgreSQL não foram ignorados. O checkout configura `GIT_DEFAULT_HASH=sha256`
-  para o formato de objetos deste repositório; a execução ajustada no GitHub
-  ainda precisa ser validada.
+  para o formato de objetos deste repositório. A
+  [execução do CI no PR 4](https://github.com/vini0410/java-spring-senior-test/actions/runs/51585002560)
+  passou com Java 17 e confirmou os testes PostgreSQL.
 - Testes de API para validação de entrada, respostas e cenários de erro.
 - Limiares automáticos de cobertura, regras de dependência entre camadas e
   análise estática são melhorias possíveis, não critérios definidos para esta
@@ -181,29 +186,26 @@ alertas, transição de bancos existentes, paginação e definições adicionais
 busca ou e-mail. Isso não altera as regras já implementadas nem torna a API
 adequada para exposição externa ou dados reais.
 
-Permanecem para validação da entrega: execução do Compose com aplicação e banco,
-evidências sanitizadas e registro factual de um prompt falho reescrito. A
-conformidade da outbox local com as opções de publicação citadas no enunciado
+Permanecem para validação da entrega: evidências sanitizadas e registro factual
+de um prompt falho reescrito. A conformidade da outbox local com as opções de
+publicação citadas no enunciado
 não está comprovada; manter a implementação foi decidido pela pessoa responsável,
 sem presumir aceitação pelo avaliador. A execução do CI configurado é uma
-verificação de diferencial, não uma exigência de produção.
+verificação de diferencial, não uma exigência de produção. Compose completo e
+CI foram validados conforme descrito nas seções 5 e 6.
 
 ### Retomar após a organização dos PRs
 
-- **Docker e Compose:** validar o build do Dockerfile e a execução conjunta da
-  aplicação e do PostgreSQL com `compose.yaml`, em ambiente isolado.
 - **Eventos:** esclarecer a aceitação da outbox local frente às tecnologias
   citadas nos requisitos. A mensageria desacoplada por interfaces é um
   diferencial ainda não implementado: o processador chama o consumidor local.
 - **Kit de IA:** complementar as evidências sanitizadas e registrar um prompt
   que falhou e sua reescrita, somente com evidência real. A avaliação
   reproduzível da qualidade das skills é um diferencial ainda não comprovado.
-- **CI:** o workflow está implementado localmente, mas falta confirmar sua
-  execução no GitHub, incluindo Java 17 e os testes com PostgreSQL. Não depende
-  de deploy.
-- **Entrega e diferenciais:** elaborar o diagrama de arquitetura, confirmar que
-  o repositório de entrega é público e concluir a revisão humana. A visibilidade
-  do repositório ainda não foi confirmada.
+- **Entrega e diferenciais:** concluir a revisão humana. O diagrama da
+  arquitetura atual está em [architecture.md](architecture.md). A visibilidade
+  do repositório foi confirmada como pública em 2026-12-24; confirme-a novamente
+  no momento da entrega.
 
 As decisões implementadas de inativação, retry e retenção estão no
 [ADR 0002](adr/0002-ciclo-vida-e-outbox.md).

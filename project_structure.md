@@ -38,6 +38,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 │   ├── agent-kit/            # catálogo e cenários de avaliação de skills
 │   ├── adr/                  # decisões arquiteturais confirmadas
 │   ├── ai-sessions/          # evidências sanitizadas de sessões
+│   ├── architecture.md      # diagrama do estado implementado
 │   ├── prd.md                # rascunho inicial
 │   └── spec.md               # desenho alvo e pendências
 └── src/
@@ -190,6 +191,7 @@ está fora do escopo desta entrega.
   de produto.
 - `docs/spec.md`: arquitetura, domínio, fluxo de eventos, persistência,
   verificações e decisões abertas.
+- `docs/architecture.md`: diagrama e limites da arquitetura implementada.
 - `docs/adr/`: decisões arquiteturais confirmadas; registrar alternativas,
   contexto e consequências. Não criar ADR para uma proposta ainda não aprovada.
 - `AI_USAGE.md`: registro factual do uso de agentes, decisões, intervenções,

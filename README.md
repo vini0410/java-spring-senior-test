@@ -10,7 +10,8 @@ PostgreSQL descartável e exigem um runtime compatível com Docker; quando não
 disponível, são ignorados e isso aparece no resultado do Maven. O CI exige que
 esses testes executem, sem ignorá-los. Nunca configure testes para um banco real.
 O checkout do CI configura `GIT_DEFAULT_HASH=sha256`, pois o repositório usa
-objetos Git SHA-256; a execução ajustada no GitHub ainda precisa ser validada.
+objetos Git SHA-256. A [execução do CI no PR 4](https://github.com/vini0410/java-spring-senior-test/actions/runs/51585002560)
+passou com Java 17 e confirmou a execução dos testes PostgreSQL.
 
 ## Organização e estado
 
@@ -22,7 +23,8 @@ A criação e inativação de colaboradores usam uma porta transacional para man
 colaborador e evento da outbox no mesmo commit. O controller está em
 `interfaces/rest/v1`; o pacote não altera as rotas. A separação da infraestrutura
 de eventos e outras partes do desenho alvo ainda precisa evoluir. Veja
-[`project_structure.md`](project_structure.md) e [`docs/spec.md`](docs/spec.md).
+[`project_structure.md`](project_structure.md), o [diagrama da arquitetura atual](docs/architecture.md)
+e [`docs/spec.md`](docs/spec.md).
 
 O domínio de colaboradores usa `EmployeeName`, `Email`, `DepartmentId` e
 `PositionId` como value objects. Eles preservam as regras existentes e não
@@ -70,6 +72,11 @@ um schema vazio antes da validação pelo Hibernate. O usuário do banco precisa
 ter permissão de criar e alterar objetos no schema. O Compose aguarda a saúde do
 PostgreSQL, mas não garante por si só que as migrations ou a aplicação iniciem.
 Os dados do PostgreSQL são mantidos no volume `postgres-data`.
+
+O build do Dockerfile e o Compose completo foram validados com Podman rootless
+e uma API compatível com Docker, em projeto e banco descartáveis. A migration,
+um fluxo HTTP e o processamento da outbox foram conferidos; veja os limites
+e resultados em [AI_USAGE.md](AI_USAGE.md#39-validação-do-compose-e-do-ci--2026-12-24).
 
 **Banco existente:** não há baseline automático nem migração de dados legados.
 Não aponte esta versão para um schema não vazio sem histórico Flyway: a

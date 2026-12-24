@@ -1,6 +1,6 @@
 # Diário de engenharia com agentes
 
-**Período coberto:** início do trabalho remoto até 2026-12-23.
+**Período coberto:** início do trabalho remoto até 2026-12-24.
 **Estado:** registro em evolução; veja a seção 12 para a primeira skill.
 **Privacidade:** os exemplos e registros não devem conter dados reais de
 colaboradores, segredos ou informações internas restritas.
@@ -696,3 +696,55 @@ um prompt falho. Esse requisito do diário continua pendente.
   `actionlint` não estava disponível. A skill `revisao-documentacao` foi
   invocada; a execução ajustada do workflow no GitHub e seus testes ainda
   precisam ser validados.
+
+## 39. Validação do Compose e do CI — 2026-12-24
+
+- A pessoa responsável informou o merge e a atualização da `main`; foi criada
+  a branch `feature/validacao-compose`. A
+  [execução do CI no PR 4](https://github.com/vini0410/java-spring-senior-test/actions/runs/51585002560)
+  passou, incluindo Java 17, `mvn verify`, conferência dos testes PostgreSQL e
+  publicação do relatório JaCoCo. O repositório foi consultado e estava público.
+- O socket Docker padrão recusou acesso. Uma API Podman rootless temporária
+  respondeu ao cliente Docker; os dois arquivos Compose passaram em `config -q`.
+  Com `compose.yaml`, projeto próprio, portas aleatórias em loopback e banco
+  descartável, `docker compose up -d --build` construiu a imagem e iniciou o
+  PostgreSQL 17 e a aplicação. O build registrou 70 testes, sem falhas, dos
+  quais dois testes PostgreSQL foram ignorados: estes foram executados no CI
+  acima, não nesse build. O daemon Docker padrão não foi validado.
+- A aplicação respondeu `UP`. No banco descartável, Flyway registrou a V1 com
+  sucesso; foram conferidas as tabelas e as constraints de colaboradores.
+  Requisições com dados sintéticos criaram departamento, cargo e colaborador,
+  verificaram listagem e busca e inativaram duas vezes com `204`. A consulta ao
+  banco confirmou dois eventos processados, dois registros de histórico e
+  status `INACTIVE`. Isso não comprova todos os cenários ou a aceitação da
+  outbox frente às tecnologias do enunciado.
+- Os containers, a rede, o volume e a imagem do projeto descartável foram
+  removidos e a API temporária foi encerrada, sem usar o banco da pessoa
+  responsável. O build criou o builder compartilhável `buildx_buildkit_default`;
+  ele e seu cache foram preservados para não interromper outros possíveis usos.
+- A skill `revisao-documentacao` foi invocada para conferir esta atualização
+  contra o código, a configuração e os demais documentos; não substitui testes
+  nem revisão humana. Nenhum subagente foi usado nesta validação.
+
+## 40. Diagrama da arquitetura atual — 2026-12-24
+
+- Foi acrescentado `docs/architecture.md`, com diagrama Mermaid do fluxo HTTP,
+  persistência e processamento local da outbox. O texto diferencia a
+  implementação do desenho alvo e não presume broker ou consumidores externos.
+- Uma busca assistida por subagente localizou os componentes pertinentes;
+  controller, adaptador JPA, agendador, processador, consumidor e perfis foram
+  conferidos diretamente. O diagrama não substitui revisão humana ou testes.
+- A skill `revisao-documentacao` foi aplicada às mudanças rastreadas não staged
+  e ao diagrama não rastreado, sem alterações no índice; não foram identificadas
+  divergências adicionais no escopo. `git diff --check` passou. A renderização
+  Mermaid não foi verificada nesta sessão.
+
+## 41. Evidência sanitizada da validação — 2026-12-24
+
+- O trecho selecionado em
+  [`docs/ai-sessions/2026-12-24-compose.md`](docs/ai-sessions/2026-12-24-compose.md)
+  registra o pedido e os resultados observados sem portas ou caminhos locais.
+  Não é exportação integral e não comprova um prompt falho reescrito.
+- A revisão documental inclui o novo arquivo e seus vínculos; avaliação
+  controlada das skills, exportações integrais sanitizadas e revisão humana
+  continuam pendentes.
