@@ -159,10 +159,11 @@ restritas. Usar valores sintéticos em exemplos e evidências.
 
 ## 9. Estado do código observado em 2026-12-23
 
-O cadastro de departamento usa modelo e invariantes de domínio, caso de uso e
-porta sem dependência de framework, além de um adaptador JPA transacional. O
-controller retorna DTO, preservando o contrato `POST /departments`; não foram
-adotadas regras novas de unicidade ou normalização. As outras rotas ainda usam
+Os cadastros de departamento e cargo usam modelos e invariantes de domínio,
+casos de uso e portas sem dependência de framework, além de adaptadores JPA
+transacionais. O controller retorna DTOs, preservando os contratos
+`POST /departments` e `POST /positions`; não foram adotadas regras novas de
+unicidade ou normalização para esses cadastros. As rotas de colaboradores usam
 `OrganizationService`, que depende diretamente de JPA, Spring Events e exceções
 HTTP. A arquitetura hexagonal do sistema ainda está incompleta. Os cadastros
 REST retornam representações, não as entidades JPA.
@@ -190,8 +191,8 @@ produzir um fluxo executável.
    HTTP de `POST /departments`, sem mudar seu contrato inadvertidamente. Exercer
    o fluxo completo antes de iniciar outro domínio. O cadastro de departamento
    foi implementado nesse recorte e aguarda revisão humana.
-3. **Cargo:** repetir o ciclo para `POST /positions`, utilizando a infraestrutura
-   já validada, sem definir regras de negócio ainda não confirmadas.
+3. **Cargo:** o ciclo de `POST /positions` foi implementado sem adicionar regras
+   de negócio ainda não confirmadas e aguarda revisão humana.
 4. **Colaborador:** integrar as referências a departamento e cargo; evoluir
    criação, listagem e busca. Confirmar política de e-mail e pesquisa antes de
    alterar suas semânticas. Definir o ciclo de vida antes de mudar `DELETE` ou

@@ -24,6 +24,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 ├── department.http           # requisições manuais de departamentos
 ├── employee.http             # requisições manuais de colaboradores
 ├── errors.http               # requisições manuais de erros HTTP
+├── position.http             # requisições manuais de cargos
 ├── pom.xml
 ├── project_structure.md
 ├── docs/
@@ -38,10 +39,14 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
     │   │   ├── application/department/interfaces/ # portas
     │   │   ├── application/department/impl/       # caso de uso
     │   │   ├── application/employee/impl/OrganizationService.java
+    │   │   ├── application/position/interfaces/ # portas
+    │   │   ├── application/position/impl/       # caso de uso
     │   │   ├── domain/department/     # modelo e invariantes
     │   │   ├── domain/employee/EmployeeCreatedEvent.java
+    │   │   ├── domain/position/       # modelo e invariantes
     │   │   ├── infrastructure/
     │   │   │   ├── configuration/DepartmentConfiguration.java
+    │   │   │   ├── configuration/PositionConfiguration.java
     │   │   │   ├── events/consumer/EmployeeEventListener.java
     │   │   │   ├── logging/          # eventos JSON e filtro de erros HTTP
     │   │   │   ├── web/              # respostas padronizadas de erro
@@ -101,9 +106,9 @@ src/main/java/com/senior/
 - Entidades JPA não são contratos públicos da API.
 
 No estado atual, as entidades anotadas com JPA e seus repositórios estão em
-`infrastructure/persistence/jpa`, não no domínio. O cadastro de departamento
-usa caso de uso e porta independentes de frameworks, implementada por adaptador
-JPA; a transação está no adaptador. O serviço de colaboradores e cargos ainda
+`infrastructure/persistence/jpa`, não no domínio. Os cadastros de departamento
+e cargo usam casos de uso e portas independentes de frameworks, implementadas por
+adaptadores JPA; as transações estão nos adaptadores. O serviço de colaboradores ainda
 depende diretamente de JPA, Spring e exceções HTTP. O controller retorna
 representações, sem expor entidades JPA. O caminho Java `rest/v1` organiza o
 código e não altera as rotas HTTP existentes.

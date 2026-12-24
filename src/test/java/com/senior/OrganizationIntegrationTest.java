@@ -122,6 +122,28 @@ class OrganizationIntegrationTest {
     }
 
     @Test
+    void validatesPositionFieldsAndPreservesValuesAndDuplicates() throws Exception {
+        String maximum = "x".repeat(255);
+        String tooLong = "x".repeat(256);
+        String body = json.writeValueAsString(Map.of("title", maximum, "level", "\u2003"));
+        long first = create("/positions", body);
+        long second = create("/positions", body);
+        assertThat(first).isNotEqualTo(second);
+        assertThat(positions.findById(first).orElseThrow().getTitle()).isEqualTo(maximum);
+        assertThat(positions.findById(first).orElseThrow().getLevel()).isEqualTo("\u2003");
+
+        for (String invalid : List.of(
+                "{\"level\":\"Pleno\"}", "{\"title\":\"Analista\"}",
+                "{\"title\":\" \",\"level\":\"Pleno\"}", "{\"title\":\"Analista\",\"level\":\" \"}",
+                json.writeValueAsString(Map.of("title", tooLong, "level", "Pleno")),
+                json.writeValueAsString(Map.of("title", "Analista", "level", tooLong)))) {
+            mvc.perform(post("/positions").contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(positions.count()).isEqualTo(2);
+    }
+
+    @Test
     void createsSearchesListsAndDeletesEmployees() throws Exception {
         long rh = create("/departments", """
                 {"name":"RH","costCenterCode":"100"}

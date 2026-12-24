@@ -6,8 +6,8 @@ Execute os testes com `mvn test`.
 
 ## Organização e estado
 
-O código usa `com.senior`: o cadastro de departamento possui domínio, caso de uso
-e porta independentes de frameworks, com adaptador JPA. O restante ainda usa
+O código usa `com.senior`: os cadastros de departamento e cargo possuem domínio,
+caso de uso e porta independentes de frameworks, com adaptadores JPA. Colaboradores usam
 `OrganizationService`, que depende diretamente de JPA, Spring e exceções HTTP.
 O controller está em `interfaces/rest/v1`; o pacote não altera as rotas. Esta é
 uma migração incremental, sem arquitetura hexagonal completa. Veja
@@ -48,6 +48,10 @@ podem estar vazios após `String.trim()` e têm limite de 255 caracteres cada.
 Os valores não são normalizados antes de salvar. O retorno `201` contém `id`,
 `name` e `costCenterCode`; entrada inválida retorna `400`.
 
+No cadastro de cargo, `title` e `level` têm as mesmas regras de obrigatoriedade,
+`trim()` e limite de 255 caracteres. Os valores são preservados, sem restrição
+de duplicidade; o retorno `201` contém `id`, `title` e `level`.
+
 `GET /employees` lista colaboradores e `GET /employees/search?department=RH`
 filtra pelo nome exato do departamento, sem distinguir maiúsculas de minúsculas.
 O colaborador criado recebe `createdAt` e status `ACTIVE`. `DELETE /employees/{id}`
@@ -73,6 +77,8 @@ Use um ambiente local isolado e confirme o ID antes de excluir. As requisições
 criam dados e fazem exclusão física.
 [`department.http`](department.http) contém cenários manuais de sucesso e
 validação do cadastro de departamento; os sucessos também criam dados.
+[`position.http`](position.http) exercita o cadastro de cargo e suas validações;
+o cenário de sucesso cria dados.
 [`errors.http`](errors.http) exercita respostas de erro sem criar ou excluir dados;
 o cenário `500` consulta o fallback diretamente, sem simular uma falha interna.
 

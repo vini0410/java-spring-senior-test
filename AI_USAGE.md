@@ -417,3 +417,17 @@ antes de virarem comportamento.
   manualmente; a invocação formal das skills continua indisponível nesta sessão.
   Logs manuais, outros loggers e campos sensíveis não reconhecidos ainda exigem
   revisão. PostgreSQL e execução em Java 17 não foram verificados.
+
+## 24. Fluxo de cargo e decisões de colaboradores — 2026-12-23
+
+- O cadastro de cargo passou a usar modelo e validação de domínio, caso de uso
+  e porta independentes de framework e adaptador JPA. O contrato HTTP e o
+  comportamento anterior de validação, valores e duplicidade foram preservados.
+- A primeira execução falhou na compilação porque o teste isolado do controller
+  não fornecia a nova dependência; o teste foi atualizado. `mvn verify` passou
+  depois com 41 testes em Java 21 e H2 isolado, em cópia temporária.
+- Uma instância própria, com porta aleatória e H2 isolado, confirmou os quatro
+  cenários de `position.http` via HTTP; o REST Client do VS Code não foi
+  executado. Foram aplicados manualmente os procedimentos das skills de
+  endpoints e revisão documental; a invocação formal não foi realizada.
+  PostgreSQL, Java 17 e OpenAPI não foram verificados.
