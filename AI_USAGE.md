@@ -660,3 +660,23 @@ um prompt falho. Esse requisito do diário continua pendente.
   -Dspring.datasource.username=sa -Dspring.datasource.password= verify` passou
   com Java 21: 70 testes, sendo dois de PostgreSQL ignorados por ausência de
   runtime Docker compatível nesta execução. O CI no GitHub não foi executado.
+
+## 37. Reorganização das branches e PRs — 2026-12-24
+
+- A pessoa responsável preservou o histórico em `history/commits`, aprovou o
+  corte em `bc0af99` e autorizou o reset local, um stash temporário e a
+  atualização da branch remota do PR 1 com `--force-with-lease`. A árvore
+  original reconstruída foi comparada com a branch de histórico e o stash,
+  sem diferenças antes deste registro.
+- As etapas de cadastros, colaboradores/outbox e infraestrutura foram
+  reconstruídas a partir dos commits originais; seus estados intermediários,
+  ajustes e mensagens foram preservados. Os PRs 2 e 3 foram abertos em
+  rascunho, com bases dependentes. Nenhum merge foi realizado.
+- As skills `pr-stack` e `revisao-documentacao` foram invocadas para orientar a
+  separação e a conferência documental. Não substituem a revisão humana.
+- Em checkouts isolados, `mvn verify` com Java 21 e H2 em memória passou nas
+  etapas de cadastros (41 testes) e colaboradores (59 testes). Na etapa final
+  foram executados 70 testes, com dois de PostgreSQL ignorados por ausência de
+  runtime Docker compatível. Nenhum banco iniciado pela pessoa responsável foi
+  utilizado; CI no GitHub e Compose completo permanecem sem validação nesta
+  sessão.
