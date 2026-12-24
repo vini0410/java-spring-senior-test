@@ -20,8 +20,7 @@ O domínio de colaboradores usa `EmployeeName`, `Email`, `DepartmentId` e
 `PositionId` como value objects. Eles preservam as regras existentes e não
 normalizam valores; a validação de formato de e-mail continua na interface HTTP.
 
-Swagger/OpenAPI ainda não foi implementado. Há duas opções
-Docker Compose: `compose.db.yaml` inicia somente PostgreSQL para a aplicação
+Há duas opções Docker Compose: `compose.db.yaml` inicia somente PostgreSQL para a aplicação
 executada localmente; `compose.yaml` inicia PostgreSQL e a aplicação em
 containers, com o perfil `prod`. A outbox e o histórico são persistidos no banco
 configurado, mas o H2 padrão é em memória e não sobrevive ao encerramento.
@@ -82,10 +81,26 @@ mvn spring-boot:run
 ```
 
 O perfil `prod` usa `ddl-auto=validate`: Hibernate não cria nem altera tabelas;
-Flyway gerencia o schema. O perfil não está pronto para produção real. O perfil
-`local` continua usando H2 em memória com `create-drop`, com Flyway desativado.
+Flyway gerencia o schema. Ele simula uma configuração mais controlada, mas a
+aplicação não será usada em produção real e não deve ser exposta fora de um
+ambiente controlado. O perfil `local` continua usando H2 em memória com
+`create-drop`, com Flyway desativado.
+
+## Saúde da aplicação
+
+`GET /actuator/health` apresenta apenas o estado geral, por exemplo
+`{"status":"UP"}`. É o único endpoint Actuator exposto por padrão; detalhes dos
+componentes não são exibidos. O endpoint não possui autenticação e deve ser
+protegido antes de expor a aplicação fora de ambiente controlado. O arquivo
+[`actuator.http`](actuator.http) permite consultá-lo.
 
 ## API
+
+Com a aplicação em execução, acesse [Swagger UI](http://localhost:8080/swagger-ui/index.html)
+ou o contrato [OpenAPI em JSON](http://localhost:8080/v3/api-docs)
+([YAML](http://localhost:8080/v3/api-docs.yaml)). Os endpoints de documentação
+e a API não possuem autenticação; use somente em ambiente controlado. O botão
+“Try it out” pode criar ou alterar dados.
 
 Todas as requisições POST usam JSON e retornam `201` com o objeto criado:
 
@@ -137,6 +152,8 @@ validação do cadastro de departamento; os sucessos também criam dados.
 o cenário de sucesso cria dados.
 [`errors.http`](errors.http) exercita respostas de erro sem criar ou excluir dados;
 o cenário `500` consulta o fallback diretamente, sem simular uma falha interna.
+[`openapi.http`](openapi.http) consulta os documentos OpenAPI e a página Swagger
+UI sem alterar dados.
 
 ## Eventos e histórico
 
@@ -307,8 +324,8 @@ O README deve explicar a arquitetura adotada, instruir build, testes e execuçã
 local e via Docker Compose, trazer exemplos de chamadas da API e link para
 Swagger, descrever os eventos assíncronos, indicar o banco padrão (H2 ou
 PostgreSQL), apontar a documentação do kit de skills e incluir link para
-`AI_USAGE.md`. O Dockerfile, os dois modos de Compose e a primeira migration
-foram adicionados; Swagger/OpenAPI continua pendente.
+`AI_USAGE.md`. O Dockerfile, os dois modos de Compose, a primeira migration e
+Swagger/OpenAPI foram adicionados.
 
 ### Diferenciais e entrega
 
