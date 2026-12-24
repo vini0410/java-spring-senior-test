@@ -15,7 +15,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(properties = "outbox.polling.enabled=false")
+@SpringBootTest(properties = {"outbox.polling.enabled=false", "spring.kafka.listener.auto-startup=false"})
 @AutoConfigureMockMvc
 class OpenApiIntegrationTest {
     @Autowired MockMvc mvc;
@@ -26,12 +26,16 @@ class OpenApiIntegrationTest {
         JsonNode doc = json.readTree(mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(doc.path("openapi").asText()).startsWith("3.");
-        assertResponses(doc, "/employees", "get", "200", "500");
-        assertResponses(doc, "/employees", "post", "201", "400", "404", "409", "500");
-        assertResponses(doc, "/employees/search", "get", "200", "400", "500");
-        assertResponses(doc, "/employees/{id}", "delete", "204", "400", "404", "500");
-        assertResponses(doc, "/departments", "post", "201", "400", "409", "500");
-        assertResponses(doc, "/positions", "post", "201", "400", "409", "500");
+        assertResponses(doc, "/api/v1/employees", "get", "200", "500");
+        assertResponses(doc, "/api/v1/employees", "post", "201", "400", "404", "409", "500");
+        assertResponses(doc, "/api/v1/employees/search", "get", "200", "400", "500");
+        assertResponses(doc, "/api/v1/employees/{id}", "delete", "204", "400", "404", "500");
+        assertResponses(doc, "/api/v1/departments", "post", "201", "400", "409", "500");
+        assertResponses(doc, "/api/v1/positions", "post", "201", "400", "409", "500");
+        for (String legacy : new String[] {"/employees", "/employees/search", "/employees/{id}",
+                "/departments", "/positions"}) {
+            assertThat(doc.path("paths").has(legacy)).as("unversioned path %s", legacy).isFalse();
+        }
 
         JsonNode schemas = doc.path("components").path("schemas");
         JsonNode request = schemas.path("EmployeeRequest");
@@ -47,19 +51,19 @@ class OpenApiIntegrationTest {
                 .toIterable().containsExactlyInAnyOrder("status", "error", "message");
         assertThat(schemas.path("EmployeeResponse").path("properties").fieldNames()).toIterable()
                 .containsExactlyInAnyOrder("id", "name", "email", "departmentId", "positionId", "createdAt", "status");
-        assertThat(doc.path("paths").path("/employees/search").path("get").path("parameters").get(0)
+        assertThat(doc.path("paths").path("/api/v1/employees/search").path("get").path("parameters").get(0)
                 .path("required").asBoolean()).isTrue();
-        assertThat(doc.at("/paths/~1employees/get/responses/200/content/application~1json/schema/type").asText())
+        assertThat(doc.at("/paths/~1api~1v1~1employees/get/responses/200/content/application~1json/schema/type").asText())
                 .isEqualTo("array");
-        assertThat(doc.at("/paths/~1employees/post/responses/201/content/application~1json/schema/$ref").asText())
+        assertThat(doc.at("/paths/~1api~1v1~1employees/post/responses/201/content/application~1json/schema/$ref").asText())
                 .isEqualTo("#/components/schemas/EmployeeResponse");
-        assertThat(doc.at("/paths/~1departments/post/responses/201/content/application~1json/schema/$ref").asText())
+        assertThat(doc.at("/paths/~1api~1v1~1departments/post/responses/201/content/application~1json/schema/$ref").asText())
                 .isEqualTo("#/components/schemas/DepartmentResponse");
-        assertThat(doc.at("/paths/~1positions/post/responses/201/content/application~1json/schema/$ref").asText())
+        assertThat(doc.at("/paths/~1api~1v1~1positions/post/responses/201/content/application~1json/schema/$ref").asText())
                 .isEqualTo("#/components/schemas/PositionResponse");
-        assertThat(doc.at("/paths/~1employees/post/responses/409/content/application~1json/schema/$ref").asText())
+        assertThat(doc.at("/paths/~1api~1v1~1employees/post/responses/409/content/application~1json/schema/$ref").asText())
                 .isEqualTo("#/components/schemas/ApiError");
-        assertThat(doc.at("/paths/~1employees~1{id}/delete/responses/204/content").isMissingNode()).isTrue();
+        assertThat(doc.at("/paths/~1api~1v1~1employees~1{id}/delete/responses/204/content").isMissingNode()).isTrue();
     }
 
     @Test

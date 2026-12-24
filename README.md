@@ -1,65 +1,153 @@
 # Serviço de estrutura organizacional
 
-Java 17, Spring Boot e JPA. Execute localmente com `mvn spring-boot:run`; o perfil
-`local` é o padrão e usa H2 em memória (os dados são perdidos ao parar a aplicação).
-Execute os testes com `mvn test`.
+API Java 17/Spring Boot para administrar colaboradores, departamentos e cargos,
+publicar eventos via Kafka e manter um histórico de alterações.
 
-`mvn verify` também gera o relatório de cobertura em
-`target/site/jacoco/index.html`. Os testes com Testcontainers iniciam um
-PostgreSQL descartável e exigem um runtime compatível com Docker; quando não
-disponível, são ignorados e isso aparece no resultado do Maven. O CI exige que
-esses testes executem, sem ignorá-los. Nunca configure testes para um banco real.
+**Banco padrão:** o perfil `local` usa H2 em memória; seus dados são perdidos
+ao encerrar a aplicação. O perfil `prod` usa PostgreSQL e Flyway para validar
+localmente a persistência durável. A aplicação e o broker não possuem
+autenticação e devem permanecer em ambiente controlado.
+
+## Arquitetura
+
+A aplicação segue uma organização hexagonal em `com.senior`:
+
+- `domain`: modelos, invariantes, value objects e eventos, sem Spring ou JPA.
+- `application`: casos de uso e portas, independentes da infraestrutura.
+- `infrastructure`: adaptadores JPA, outbox, Kafka e configuração.
+- `interfaces`: controller REST e DTOs para `/api/v1`.
+
+Os DTOs de entrada e saída estão em `interfaces/rest/v1/OrganizationDtos.java`,
+separados do controller.
+
+Criação e inativação gravam colaborador e evento na mesma transação; um
+processador publica na mensageria e um consumidor registra o histórico. O modelo
+de colaborador usa os value objects `EmployeeName`, `Email`, `DepartmentId` e
+`PositionId`. A validação de formato de e-mail permanece na interface HTTP.
+Partes do desenho alvo ainda precisam evoluir.
+
+Consulte o [diagrama implementado](docs/architecture.md), a
+[estrutura do projeto](project_structure.md), o [PRD](docs/prd.md), a
+[especificação](docs/spec.md) e os [ADRs](docs/adr/). O
+[catálogo de skills](docs/agent-kit/skills-catalog.md) descreve o kit de agentes;
+o [AI_USAGE.md](AI_USAGE.md) registra decisões, verificações e limites.
+
+## Pré-requisitos
+
+- Java 17 e Maven para executar ou construir a aplicação no host.
+- Kafka acessível para publicar e consumir eventos; os exemplos abaixo usam
+  Docker Compose para iniciá-lo.
+- Docker com Compose para os exemplos com containers. PostgreSQL é necessário
+  somente para o perfil `prod`.
+- Um runtime compatível com Docker para os testes de integração com
+  Testcontainers. Use apenas bancos e serviços locais descartáveis.
+
+Confira as portas e os recursos existentes antes de iniciar os exemplos; não
+reutilize serviços ou volumes de outra pessoa.
+
+## Build e testes
+
+```sh
+mvn package  # compila, testa e gera o JAR em target/
+mvn test     # executa os testes
+mvn verify   # executa verificações e gera o relatório JaCoCo
+```
+
+O relatório de cobertura fica em `target/site/jacoco/index.html`. Testcontainers
+cria PostgreSQL e Kafka descartáveis; sem um runtime compatível, esses testes são
+ignorados e isso aparece no resultado do Maven. O CI exige que os testes de
+PostgreSQL e Kafka sejam executados, sem ignorá-los; não há limiar automático de
+cobertura. Nunca configure testes para um banco real.
+
 O checkout do CI configura `GIT_DEFAULT_HASH=sha256`, pois o repositório usa
-objetos Git SHA-256; a execução ajustada no GitHub ainda precisa ser validada.
+objetos Git SHA-256. O [CI do PR 6](https://github.com/vini0410/java-spring-senior-test/actions/runs/51603788384)
+passou para o commit `26357ad`; alterações posteriores exigem nova validação.
 
-## Organização e estado
+## Execução local e com containers
 
-O código usa `com.senior`: os fluxos de departamento, cargo e colaborador têm
-domínio, casos de uso e portas independentes de frameworks, com adaptadores JPA.
-A infraestrutura JPA organiza entidades em `entities/`, contratos Spring Data
-em `repositories/` e adaptadores das portas da aplicação em `stores/`.
-A criação e inativação de colaboradores usam uma porta transacional para manter
-colaborador e evento da outbox no mesmo commit. O controller está em
-`interfaces/rest/v1`; o pacote não altera as rotas. A separação da infraestrutura
-de eventos e outras partes do desenho alvo ainda precisa evoluir. Veja
-[`project_structure.md`](project_structure.md) e [`docs/spec.md`](docs/spec.md).
+Os exemplos são alternativas; não os execute simultaneamente usando as mesmas
+portas. Aguarde o Kafka e, quando aplicável, o PostgreSQL ficarem prontos antes
+de iniciar a aplicação.
 
-O domínio de colaboradores usa `EmployeeName`, `Email`, `DepartmentId` e
-`PositionId` como value objects. Eles preservam as regras existentes e não
-normalizam valores; a validação de formato de e-mail continua na interface HTTP.
+### Aplicação no host com H2
 
-Há duas opções Docker Compose: `compose.db.yaml` inicia somente PostgreSQL para a aplicação
-executada localmente; `compose.yaml` inicia PostgreSQL e a aplicação em
-containers, com o perfil `prod`. A outbox e o histórico são persistidos no banco
-configurado, mas o H2 padrão é em memória e não sobrevive ao encerramento.
-Flyway aplica a migration inicial no perfil `prod`; veja o
-[ADR 0001](docs/adr/0001-migrations-flyway.md). O [plano incremental](docs/spec.md#10-plano-proposto-de-desenvolvimento-incremental)
-e o [catálogo de skills](docs/agent-kit/skills-catalog.md) descrevem os próximos
-passos; veja o [diário de uso de IA](AI_USAGE.md) para decisões e verificações.
+```sh
+docker compose up -d kafka
+```
 
-### PostgreSQL em container com aplicação local
+Após o Kafka estar pronto, execute:
+
+```sh
+SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
+```
+
+O perfil `local` é o padrão. Também é possível usar outro broker configurando
+`KAFKA_BOOTSTRAP_SERVERS`; o fluxo completo sem containers não foi comprovado.
+
+### Aplicação, PostgreSQL e Kafka com Docker Compose
+
+```sh
+docker compose up --build
+```
+
+O arquivo `compose.yaml` inicia os três serviços com o perfil `prod`.
+
+### Imagem Docker com H2
+
+Este exemplo inicia apenas o Kafka via Compose e executa a aplicação em um
+container separado, usando H2. Escolha um nome de projeto Compose que não esteja
+em uso; `organization-demo` é o nome usado nas duas chamadas abaixo.
+
+```sh
+docker compose -p organization-demo up -d kafka
+docker build -t organization-service:local .
+```
+
+Após o Kafka estar pronto, execute:
+
+```sh
+docker run --rm --network organization-demo_default -p 8080:8080 \
+  -e KAFKA_BOOTSTRAP_SERVERS=kafka:9092 organization-service:local
+```
+
+O `Dockerfile` executa `mvn package` durante o build; confira se os testes de
+integração foram executados ou ignorados no ambiente de build. O comando
+`docker run` isolado acima não foi validado nesta etapa.
+
+### Aplicação no host com PostgreSQL em container
 
 ```sh
 export POSTGRES_DB="${POSTGRES_DB:-organization}"
 export POSTGRES_USER="${POSTGRES_USER:-organization}"
 export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-organization_local_only}"
 docker compose -f compose.db.yaml up -d
+docker compose up -d kafka
 export SPRING_PROFILES_ACTIVE=prod
 export DATABASE_URL="jdbc:postgresql://localhost:${POSTGRES_PORT:-5432}/${POSTGRES_DB}"
 export DATABASE_USERNAME="${POSTGRES_USER}"
 export SPRING_DATASOURCE_PASSWORD="${POSTGRES_PASSWORD}"
+```
+
+O arquivo `compose.db.yaml` inicia somente o banco. Após PostgreSQL e Kafka
+estarem prontos, execute:
+
+```sh
 mvn spring-boot:run
 ```
 
-### PostgreSQL e aplicação em containers
-
-```sh
-docker compose up --build
-```
+### Configuração e persistência
 
 Ambos os arquivos aceitam `POSTGRES_DB`, `POSTGRES_USER`,
 `POSTGRES_PASSWORD` e `POSTGRES_PORT`; o Compose completo também aceita
-`APP_PORT`. Os valores padrão são apenas para desenvolvimento local e não devem
+`APP_PORT`, `KAFKA_PORT`, `KAFKA_EMPLOYEE_TOPIC` e `KAFKA_CONSUMER_GROUP`.
+Para aplicação no host com porta Kafka personalizada, exporte `KAFKA_PORT` antes
+de iniciar o Kafka e execute
+`export KAFKA_BOOTSTRAP_SERVERS="localhost:${KAFKA_PORT}"` antes da aplicação.
+O Compose conecta a aplicação containerizada a `kafka:9092`. O tópico padrão
+é `employee-events-v1` e o grupo padrão é `employee-history-v1`. O Kafka local
+cria tópicos automaticamente; em outro broker o tópico deve existir ou a
+criação automática deve estar habilitada.
+Os valores padrão são apenas para desenvolvimento local e não devem
 ser usados em ambientes compartilhados ou de produção. A senha pode ser
 definida no ambiente ou em um arquivo `.env` local, ignorado pelo Git.
 Para a aplicação executada diretamente no host, exporte também as mesmas
@@ -68,8 +156,15 @@ variáveis no shell; o arquivo `.env` é lido pelo Compose, mas não pelo Maven.
 Ao iniciar a aplicação com `prod`, Flyway aplica `V1__initial_schema.sql` em
 um schema vazio antes da validação pelo Hibernate. O usuário do banco precisa
 ter permissão de criar e alterar objetos no schema. O Compose aguarda a saúde do
-PostgreSQL, mas não garante por si só que as migrations ou a aplicação iniciem.
-Os dados do PostgreSQL são mantidos no volume `postgres-data`.
+PostgreSQL e do Kafka, mas não garante por si só que as migrations ou a aplicação
+iniciem. Os dados ficam nos volumes `postgres-data` e `kafka-data`.
+Kafka usa um único broker sem autenticação; mantenha-o em ambiente controlado.
+
+O build do Dockerfile e o Compose completo foram validados com Podman rootless
+e uma API compatível com Docker, em projeto e banco descartáveis. A migration,
+um fluxo HTTP e o processamento pelo Kafka foram conferidos; veja os limites
+e resultados em [AI_USAGE.md](AI_USAGE.md). O daemon Docker padrão não foi
+validado nessa execução.
 
 **Banco existente:** não há baseline automático nem migração de dados legados.
 Não aponte esta versão para um schema não vazio sem histórico Flyway: a
@@ -99,7 +194,8 @@ ambiente controlado. O perfil `local` continua usando H2 em memória com
 `GET /actuator/health` apresenta apenas o estado geral, por exemplo
 `{"status":"UP"}`. É o único endpoint Actuator exposto por padrão; detalhes dos
 componentes não são exibidos. O endpoint não possui autenticação e deve ser
-protegido antes de expor a aplicação fora de ambiente controlado. O arquivo
+protegido antes de expor a aplicação fora de ambiente controlado. `UP` não
+comprova que um evento tenha sido publicado ou consumido. O arquivo
 [`actuator.http`](actuator.http) permite consultá-lo.
 
 ## API
@@ -110,13 +206,31 @@ ou o contrato [OpenAPI em JSON](http://localhost:8080/v3/api-docs)
 e a API não possuem autenticação; use somente em ambiente controlado. O botão
 “Try it out” pode criar ou alterar dados.
 
+As rotas de negócio usam o prefixo `/api/v1`; as antigas rotas sem prefixo,
+como `/employees`, não estão disponíveis. Clientes anteriores devem acrescentar
+o prefixo. O OpenAPI documenta as rotas versionadas; `/v3/api-docs`,
+`/swagger-ui/index.html` e `/actuator/health` não recebem esse prefixo. A
+decisão e seus limites estão no [ADR 0004](docs/adr/0004-versionamento-api.md).
+
 Todas as requisições POST usam JSON e retornam `201` com o objeto criado:
 
 | Método e rota | Corpo |
 | --- | --- |
-| `POST /departments` | `{"name":"RH","costCenterCode":"100"}` |
-| `POST /positions` | `{"title":"Analista","level":"Sênior"}` |
-| `POST /employees` | `{"name":"Ana","email":"ana@example.com","departmentId":1,"positionId":1}` |
+| `POST /api/v1/departments` | `{"name":"RH","costCenterCode":"100"}` |
+| `POST /api/v1/positions` | `{"title":"Analista","level":"Sênior"}` |
+| `POST /api/v1/employees` | `{"name":"Ana","email":"ana@example.com","departmentId":1,"positionId":1}` |
+| `GET /api/v1/employees` | — |
+| `GET /api/v1/employees/search?department=RH` | — |
+| `DELETE /api/v1/employees/{id}` | — |
+
+Exemplos com dados sintéticos; o primeiro cria um departamento:
+
+```sh
+curl -X POST http://localhost:8080/api/v1/departments \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"RH","costCenterCode":"100"}'
+curl http://localhost:8080/api/v1/employees
+```
 
 No cadastro de departamento, `name` e `costCenterCode` são obrigatórios, não
 podem estar vazios após `String.trim()` e têm limite de 255 caracteres cada.
@@ -127,9 +241,11 @@ No cadastro de cargo, `title` e `level` têm as mesmas regras de obrigatoriedade
 `trim()` e limite de 255 caracteres. Os valores são preservados, sem restrição
 de duplicidade; o retorno `201` contém `id`, `title` e `level`.
 
-`GET /employees` lista colaboradores ativos e `GET /employees/search?department=RH`
+`GET /api/v1/employees` lista colaboradores ativos e
+`GET /api/v1/employees/search?department=RH`
 filtra pelo nome exato do departamento, sem distinguir maiúsculas de minúsculas.
-O colaborador criado recebe `createdAt` e status `ACTIVE`. `DELETE /employees/{id}`
+O colaborador criado recebe `createdAt` e status `ACTIVE`.
+`DELETE /api/v1/employees/{id}`
 inativa o colaborador e retorna `204`; repetições também retornam `204` sem
 gerar outro evento. Um ID inexistente retorna `404`. Inativos deixam de aparecer
 nas duas consultas, mas permanecem no banco e seu e-mail continua reservado.
@@ -160,6 +276,9 @@ validação do cadastro de departamento; os sucessos também criam dados.
 o cenário de sucesso cria dados.
 [`errors.http`](errors.http) exercita respostas de erro sem criar ou excluir dados;
 o cenário `500` consulta o fallback diretamente, sem simular uma falha interna.
+Os testes automatizados verificam limites do status de erro em contexto servlet
+simulado e o tratamento de resposta já comprometida; esses cenários não são
+reproduzidos pelo roteiro manual.
 [`openapi.http`](openapi.http) consulta os documentos OpenAPI e a página Swagger
 UI sem alterar dados.
 
@@ -167,20 +286,30 @@ UI sem alterar dados.
 
 Criação e inativação gravam `EmployeeCreatedEvent` ou
 `EmployeeStatusChangedEvent` na outbox na mesma transação do colaborador. Após
-o commit, um agendador local consome eventos e grava `employee_history`; o
-identificador do evento impede duplicação do histórico na reentrega. O payload
-versionado usa colunas e contém ID do colaborador, data e status, sem nome ou
-e-mail. A gravação do histórico e a conclusão do evento compartilham transação.
-O histórico pode ser consultado no banco; ainda não há endpoint para consulta.
+o commit, o agendador publica os eventos no Kafka por uma porta de aplicação e
+marca `PROCESSED` após a confirmação do broker. Um consumidor Kafka grava
+`employee_history` e confirma o offset após a transação do banco; o identificador
+do evento impede duplicação do histórico na reentrega. A mensagem JSON contém
+`version`, `eventId`, `type`, `employeeId`, `occurredAt`, `previousStatus` e
+`newStatus`, sem nome ou e-mail. O histórico pode ser consultado no banco;
+ainda não há endpoint para consulta.
 
 O processador usa locks e uma reserva de 30 segundos, recuperável após
 interrupção. Falhas são retentadas após 30 segundos, até três tentativas; depois
 o evento fica `FAILED`. Uma interrupção após reservar também conta como tentativa.
-Eventos processados e histórico não têm limpeza automática. O processamento não
-usa broker e não garante entrega a consumidores externos. Monitoramento e alertas
-não estão implementados nem previstos nesta entrega; consulte `outbox_events` e
-os logs operacionais.
-Não há garantia de durabilidade quando se usa o H2 em memória padrão.
+Eventos processados e histórico não têm limpeza automática no banco. `PROCESSED`
+confirma envio ao Kafka, não consumo pelo histórico ou por outros grupos.
+A entrega é pelo menos uma vez; consumidores devem deduplicar por `eventId`.
+A chave é o ID do colaborador, mas concorrência e retry na outbox podem alterar
+a ordem de publicação. Falhas no consumidor são retentadas sem limite: mensagem
+inválida ou erro persistente bloqueia a partição; não há DLQ nem alertas.
+Consulte `outbox_events`, o histórico e os logs operacionais.
+O H2 em memória perde dados ao parar; se os offsets do grupo Kafka forem mantidos,
+reiniciar com H2 vazio não reconstrói automaticamente o histórico. Para replay
+controlado, é necessário planejar outro grupo ou os offsets e conferir a
+retenção do tópico. Eventos já marcados `PROCESSED` pela versão anterior não
+são publicados retroativamente no Kafka; não altere registros existentes sem
+um plano de replay. Veja o [ADR 0003](docs/adr/0003-outbox-kafka.md).
 
 Para recuperar um evento `FAILED`, em ambiente autorizado e após investigar a
 causa, confirme o banco e o ID do evento, interrompa os processadores e faça
@@ -235,6 +364,8 @@ não uma afirmação de que todos já estão implementados. O estado atual e as
 decisões pendentes estão descritos nas seções anteriores, em
 [`project_structure.md`](project_structure.md), no
 [`PRD`](docs/prd.md) e na [`especificação`](docs/spec.md).
+PRD e especificação são documentos vigentes; isso não aprova propostas
+identificadas como tais nem comprova que todo o desenho alvo foi implementado.
 
 ### Objetivo e engenharia com agentes
 
@@ -290,8 +421,8 @@ inventar resultados, usando as seções e campos abaixo:
    e foi reescrito, com os motivos.
 7. Como a correção é verificada além dos testes produzidos pelo agente.
 8. O que não foi delegado e por quê.
-9. Tempo, proporção estimada de código escrito por agentes e custo, quando
-   conhecidos.
+9. Tempo total aproximado, proporção estimada de código escrito por agentes e
+   custo, se conhecido.
 10. O que seria feito de forma diferente.
 
 ### Requisitos funcionais e técnicos
@@ -306,6 +437,9 @@ As entidades requeridas são:
 A API deve oferecer `GET /employees`, `POST /employees`,
 `DELETE /employees/{id}`, `GET /employees/search?department=RH`,
 `POST /departments` e `POST /positions`.
+Esses caminhos reproduzem o enunciado. Por decisão da pessoa responsável,
+a implementação usa `/api/v1` como base e não expõe os caminhos sem prefixo.
+Essa interpretação do enunciado ainda depende da avaliação da entrega.
 
 Ao criar um colaborador, publicar `EmployeeCreatedEvent`; ao inativá-lo,
 publicar `EmployeeStatusChangedEvent`. Consumidores internos devem gerar logs

@@ -1,8 +1,12 @@
 # Especificação — Serviço de Estrutura Organizacional
 
-**Status:** rascunho; o escopo e os pontos de validação estão na seção 8 e as
-decisões confirmadas estão registradas em `docs/adr/`.
+**Status:** documento vigente, definido pela pessoa responsável em 2026-12-24.
 **Data:** 2026-12-23
+
+O escopo e os pontos de validação estão na seção 8; decisões confirmadas estão
+em `docs/adr/`. O status do documento não aprova propostas ou decisões em aberto,
+nem implica que todo o desenho alvo tenha sido implementado. As seções históricas
+e os planos identificados como propostas mantêm esses contextos.
 
 ## 1. Organização arquitetural proposta
 
@@ -34,6 +38,8 @@ src/main/java/<package>/
 O domínio define invariantes e contratos próprios. A camada de aplicação
 coordena casos de uso e transações. Adaptadores REST e infraestrutura implementam
 as portas, sem fazer entidades JPA atravessarem a API.
+O [diagrama da arquitetura implementada](architecture.md) distingue esse
+estado do desenho proposto nesta seção.
 
 ## 2. Modelo e invariantes iniciais
 
@@ -64,6 +70,12 @@ O contrato OpenAPI documenta as respostas e os erros principais. A busca atual
 usa o nome exato de departamento, ignorando maiúsculas/minúsculas; não há
 paginação. Definir outra semântica ou acrescentar paginação está fora desta
 entrega, sem mudar o comportamento existente.
+
+As rotas de negócio são expostas apenas com prefixo `/api/v1`; as rotas
+anteriores sem prefixo não estão disponíveis. O contrato OpenAPI inclui as
+rotas versionadas; as rotas de documentação e saúde permanecem sem esse
+prefixo. A decisão está no
+[ADR 0004](adr/0004-versionamento-api.md).
 
 Os erros tratados pela aplicação retornam `status`, `error` e `message` em JSON.
 As mensagens são genéricas e compartilhadas com os logs de erro, sem expor
@@ -96,12 +108,12 @@ identificador do colaborador, tipo, instante e os dados mínimos para entender a
 mudança. Evitar copiar dados pessoais desnecessários para eventos, logs ou
 histórico.
 
-Na implementação atual o consumidor é local e não existe adaptador de broker
-nem porta de publicação externa. A política de tentativas e retenção está no
-[ADR 0002](adr/0002-ciclo-vida-e-outbox.md). Alertas estão fora do escopo e
-broker externo não está previsto na solução atual. A aceitação da outbox local
-frente às tecnologias citadas no enunciado permanece uma questão de conformidade
-a esclarecer.
+Na implementação atual, o processador usa uma porta de publicação e o adaptador
+Kafka; o consumidor de histórico recebe do tópico, não diretamente da outbox.
+O envio é pelo menos uma vez, com deduplicação por `eventId`. A política de
+tentativas e retenção está no [ADR 0002](adr/0002-ciclo-vida-e-outbox.md);
+Kafka, ordenação e limites estão no [ADR 0003](adr/0003-outbox-kafka.md).
+Alertas e DLQ não estão implementados.
 
 ## 5. Persistência e operação
 
@@ -124,9 +136,11 @@ a esclarecer.
   A migration inicial e testes dos fluxos existentes passaram em PostgreSQL
   isolado.
 - Fornecer Dockerfile e dois modos Docker Compose com PostgreSQL: banco isolado
-  para aplicação local e banco com aplicação em containers. Implementados,
-  com sintaxe Compose validada por `docker compose config`; build e execução
-  Docker não foram validados neste ambiente.
+  para aplicação local e banco, Kafka e aplicação em containers. Implementados,
+  com sintaxe Compose validada por `docker compose config`. Build e execução
+  do Compose completo foram validados com Podman rootless e API compatível com
+  Docker, incluindo migration, fluxo HTTP e Kafka em recursos descartáveis; o
+  daemon Docker padrão não foi validado.
 - Os arquivos Compose usam valores padrão locais para conveniência; não são
   credenciais para ambientes compartilhados. Em `prod`, Flyway aplica a
   migration antes de Hibernate validar o schema.
@@ -150,17 +164,24 @@ a esclarecer.
   incluindo migrations, constraints e repositórios.
 - Testes de eventos para publicação, consumo, reentrega e criação do histórico.
 - Testcontainers exercita migration e fluxo de colaboradores/outbox em
-  PostgreSQL descartável; sem runtime compatível os testes são ignorados.
+  PostgreSQL e Kafka descartáveis; sem runtime compatível os testes são ignorados.
   JaCoCo gera relatório em `target/site/jacoco/`; CI verifica que os testes de
-  PostgreSQL não foram ignorados. O checkout configura `GIT_DEFAULT_HASH=sha256`
-  para o formato de objetos deste repositório; a execução ajustada no GitHub
-  ainda precisa ser validada.
+  PostgreSQL e Kafka não foram ignorados. O checkout configura `GIT_DEFAULT_HASH=sha256`
+  para o formato de objetos deste repositório. A
+  [execução do CI no PR 4](https://github.com/vini0410/java-spring-senior-test/actions/runs/51585002560)
+  passou com Java 17 e confirmou os testes PostgreSQL da versão anterior ao
+  Kafka. O [CI do PR 6](https://github.com/vini0410/java-spring-senior-test/actions/runs/51603788384)
+  passou para o commit `26357ad`, incluindo a exigência dos testes PostgreSQL
+  e Kafka; alterações posteriores exigem nova validação.
 - Testes de API para validação de entrada, respostas e cenários de erro.
 - Limiares automáticos de cobertura, regras de dependência entre camadas e
   análise estática são melhorias possíveis, não critérios definidos para esta
-  entrega.
-- Manter uma verificação de skills com mudanças de exemplo e critérios
-  verificáveis, além dos testes do produto.
+  entrega. O [catálogo do kit](agent-kit/skills-catalog.md) diferencia os
+  guardrails existentes de propostas para evolução de contratos.
+- Usar as skills aplicáveis localmente após alterações e avaliar cenários
+  pertinentes quando as skills ou seus padrões mudarem, sem executá-las no CI.
+  Essa verificação complementa os testes do produto; os limites da evidência
+  existente estão no [catálogo do kit](agent-kit/skills-catalog.md).
 
 ## 7. Privacidade e permissões de agentes
 
@@ -181,34 +202,32 @@ alertas, transição de bancos existentes, paginação e definições adicionais
 busca ou e-mail. Isso não altera as regras já implementadas nem torna a API
 adequada para exposição externa ou dados reais.
 
-Permanecem para validação da entrega: execução do Compose com aplicação e banco,
-evidências sanitizadas e registro factual de um prompt falho reescrito. A
-conformidade da outbox local com as opções de publicação citadas no enunciado
-não está comprovada; manter a implementação foi decidido pela pessoa responsável,
-sem presumir aceitação pelo avaliador. A execução do CI configurado é uma
-verificação de diferencial, não uma exigência de produção.
+Permanecem para validação da entrega: suficiência das evidências sanitizadas e
+registro factual de uma instrução ou prompt falho e sua reescrita. A pessoa
+responsável aprovou a publicação Kafka, uma das tecnologias citadas nos
+requisitos; a revisão final cabe ao avaliador.
+A execução do CI é uma verificação de diferencial, não uma exigência de
+produção. O Compose atualizado foi validado localmente; o CI atualizado passou
+no PR 6 para o commit identificado na seção 6.
 
 ### Retomar após a organização dos PRs
 
-- **Docker e Compose:** validar o build do Dockerfile e a execução conjunta da
-  aplicação e do PostgreSQL com `compose.yaml`, em ambiente isolado.
-- **Eventos:** esclarecer a aceitação da outbox local frente às tecnologias
-  citadas nos requisitos. A mensageria desacoplada por interfaces é um
-  diferencial ainda não implementado: o processador chama o consumidor local.
-- **Kit de IA:** complementar as evidências sanitizadas e registrar um prompt
-  que falhou e sua reescrita, somente com evidência real. A avaliação
-  reproduzível da qualidade das skills é um diferencial ainda não comprovado.
-- **CI:** o workflow está implementado localmente, mas falta confirmar sua
-  execução no GitHub, incluindo Java 17 e os testes com PostgreSQL. Não depende
-  de deploy.
-- **Entrega e diferenciais:** elaborar o diagrama de arquitetura, confirmar que
-  o repositório de entrega é público e concluir a revisão humana. A visibilidade
-  do repositório ainda não foi confirmada.
+- **Kit de IA:** revisar as evidências sanitizadas e a suficiência do registro
+  de instrução ou prompt falho e sua reescrita, somente com evidência real. Há
+  um ensaio controlado parcial das duas skills em `docs/agent-kit/`, sem
+  avaliação independente; qualidade ao longo do tempo continua sem comprovação.
+- **Entrega e diferenciais:** concluir a revisão humana. O diagrama da
+  arquitetura atual está em [architecture.md](architecture.md). A visibilidade
+  do repositório foi confirmada como pública em 2026-12-24; confirme-a novamente
+  no momento da entrega.
 
 As decisões implementadas de inativação, retry e retenção estão no
-[ADR 0002](adr/0002-ciclo-vida-e-outbox.md).
+[ADR 0002](adr/0002-ciclo-vida-e-outbox.md); a substituição do consumo direto
+por Kafka está no [ADR 0003](adr/0003-outbox-kafka.md).
 
 ## 9. Estado do código observado em 2026-12-23
+
+Esta seção é histórica; a integração Kafka posterior está na seção 4.
 
 Os cadastros de departamento e cargo usam modelos e invariantes de domínio,
 casos de uso e portas sem dependência de framework, além de adaptadores JPA
@@ -249,8 +268,8 @@ produzir um fluxo executável.
 4. **Colaborador:** criação e consultas preservam as referências existentes;
    inativação e filtros de ativos usam domínio, casos de uso e portas. A unidade
    de trabalho assegura a mesma transação para a mudança e o evento.
-5. **Eventos e auditoria:** outbox local, consumo, histórico e reentrega
-   idempotente foram implementados e testados em H2 e PostgreSQL isolados.
+5. **Eventos e auditoria:** outbox, publicação Kafka, histórico e reentrega
+   idempotente foram implementados e testados em ambientes isolados.
    Operação real e alertas estão fora do escopo.
 6. **Integração e operação:** validar todos os fluxos juntos, migrations em banco
    real de teste, Docker Compose, OpenAPI, observabilidade e segurança conforme

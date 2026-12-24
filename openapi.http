@@ -1,5 +1,6 @@
 @baseUrl = http://localhost:8080
 
+# O contrato inclui as rotas de negocio sob /api/v1.
 ### Contrato OpenAPI em JSON — 200
 GET {{baseUrl}}/v3/api-docs
 Accept: application/json

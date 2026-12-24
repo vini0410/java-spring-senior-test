@@ -26,7 +26,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(properties = "outbox.polling.enabled=false")
+@SpringBootTest(properties = {"outbox.polling.enabled=false", "spring.kafka.listener.auto-startup=false"})
 @AutoConfigureMockMvc
 class InvocationLoggingIntegrationTest {
     @Autowired MockMvc mvc;
@@ -50,7 +50,7 @@ class InvocationLoggingIntegrationTest {
 
     @Test
     void logsControllerAndUseCaseInputAndOutputAsMaskedJson() throws Exception {
-        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Synthetic Name\",\"costCenterCode\":\"TEST-001\"}"))
                 .andExpect(status().isCreated());
 
@@ -76,7 +76,7 @@ class InvocationLoggingIntegrationTest {
 
     @Test
     void logsMissingReferenceAsErrorAndMasksEmployeeInput() throws Exception {
-        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/employees").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"Synthetic Person","email":"synthetic@example.com",
                                  "departmentId":987654321,"positionId":1}
@@ -102,7 +102,7 @@ class InvocationLoggingIntegrationTest {
 
     @Test
     void logsHttpValidationErrorWithoutRequestBody() throws Exception {
-        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\" \",\"costCenterCode\":\"TEST-001\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -116,10 +116,10 @@ class InvocationLoggingIntegrationTest {
 
     @Test
     void masksEmployeeFieldsInCreatedAndListedObjects() throws Exception {
-        String department = mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+        String department = mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Synthetic Dept\",\"costCenterCode\":\"LOG-100\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        String position = mvc.perform(post("/positions").contentType(MediaType.APPLICATION_JSON)
+        String position = mvc.perform(post("/api/v1/positions").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Analyst\",\"level\":\"Junior\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         long departmentId = mapper.readTree(department).path("id").asLong();
@@ -129,10 +129,10 @@ class InvocationLoggingIntegrationTest {
         String employee = mapper.writeValueAsString(java.util.Map.of(
                 "name", "Synthetic Person", "email", "synthetic-logs@example.com",
                 "departmentId", departmentId, "positionId", positionId));
-        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON).content(employee))
+        mvc.perform(post("/api/v1/employees").contentType(MediaType.APPLICATION_JSON).content(employee))
                 .andExpect(status().isCreated());
-        mvc.perform(get("/employees")).andExpect(status().isOk());
-        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON).content(employee))
+        mvc.perform(get("/api/v1/employees")).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/employees").contentType(MediaType.APPLICATION_JSON).content(employee))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("Conflito com os dados existentes."));

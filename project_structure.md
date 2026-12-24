@@ -1,6 +1,6 @@
 # Estrutura e regras do projeto
 
-**Atualizado:** 2026-12-23
+**Atualizado:** 2026-12-24
 **Uso:** ponto de entrada para pessoas e agentes que retomem o trabalho.
 
 ## 1. Objetivo do serviço
@@ -25,7 +25,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 ├── Dockerfile
 ├── .dockerignore
 ├── compose.db.yaml           # PostgreSQL para aplicação executada localmente
-├── compose.yaml              # PostgreSQL e aplicação em containers
+├── compose.yaml              # PostgreSQL, Kafka e aplicação em containers
 ├── actuator.http             # consulta de saúde
 ├── department.http           # requisições manuais de departamentos
 ├── employee.http             # requisições manuais de colaboradores
@@ -38,7 +38,8 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 │   ├── agent-kit/            # catálogo e cenários de avaliação de skills
 │   ├── adr/                  # decisões arquiteturais confirmadas
 │   ├── ai-sessions/          # evidências sanitizadas de sessões
-│   ├── prd.md                # rascunho inicial
+│   ├── architecture.md      # diagrama do estado implementado
+│   ├── prd.md                # requisitos e escopo de produto vigentes
 │   └── spec.md               # desenho alvo e pendências
 └── src/
     ├── main/
@@ -59,13 +60,16 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
     │   │   │   ├── configuration/PositionConfiguration.java
     │   │   │   ├── events/consumer/  # consumidor e histórico JPA
     │   │   │   ├── events/outbox/    # outbox e processamento local
+    │   │   │   ├── events/kafka/     # adaptador de publicação e consumo Kafka
     │   │   │   ├── logging/          # eventos JSON e filtro de erros HTTP
     │   │   │   ├── web/              # respostas padronizadas de erro
     │   │   │   └── persistence/jpa/
     │   │   │       ├── entities/     # entidades JPA
     │   │   │       ├── repositories/ # contratos Spring Data
     │   │   │       └── stores/       # adaptadores das portas da aplicação
-    │   │   └── interfaces/rest/v1/OrganizationController.java
+    │   │   └── interfaces/rest/v1/
+    │   │       ├── OrganizationController.java
+    │   │       └── OrganizationDtos.java       # DTOs HTTP de entrada e saída
     │   └── resources/
     │       ├── application.properties
     │       ├── application-local.properties
@@ -80,7 +84,7 @@ responsabilidade, com separação dos fluxos principais e infraestrutura de
 eventos ainda a evoluir. O perfil local usa H2 com `create-drop`; o perfil de
 produção configura PostgreSQL e `ddl-auto=validate`. `DELETE`
 inativa o colaborador, e a criação e a inativação gravam eventos na outbox
-transacional para processamento e histórico no banco. Há migration inicial Flyway;
+transacional para publicação no Kafka e histórico no banco. Há migration inicial Flyway;
 o H2 em memória padrão não mantém histórico após o encerramento.
 O springdoc expõe OpenAPI e Swagger UI sem autenticação; o uso deve permanecer
 em ambiente controlado. O Actuator expõe apenas saúde resumida por padrão.
@@ -89,7 +93,7 @@ Colaboradores usam os value objects `EmployeeName`, `Email`, `DepartmentId` e
 
 O `Dockerfile` constrói o JAR com Java 17 e o executa em uma imagem JRE como
 usuário não-root. `compose.db.yaml` oferece PostgreSQL para executar a aplicação
-localmente; `compose.yaml` conecta os containers da aplicação e do banco. A
+localmente; `compose.yaml` conecta os containers da aplicação, banco e Kafka. A
 aplicação no Compose completo usa o perfil `prod`. Os Compose têm credenciais
 padrão somente para desenvolvimento local e armazenam os dados em volume
 nomeado. No perfil `prod`, Flyway aplica a migration inicial em banco vazio antes
@@ -142,8 +146,10 @@ usando esses repositórios; suas transações permanecem nos adaptadores. Os flu
 cargo e colaborador usam casos de uso e portas independentes de frameworks,
 implementadas por adaptadores JPA. Para colaboradores, a unidade de trabalho
 mantém atualização e outbox na mesma transação e bloqueia a linha durante a
-inativação. O controller retorna DTOs, sem expor entidades JPA. O caminho Java
-`rest/v1` organiza o código e não altera as rotas HTTP existentes.
+inativação. O controller retorna DTOs definidos em `OrganizationDtos.java`, sem
+expor entidades JPA. O caminho Java `rest/v1` organiza o código; as rotas de
+negócio estão disponíveis apenas sob `/api/v1`, sem aliases para os caminhos
+anteriores, conforme o [ADR 0004](docs/adr/0004-versionamento-api.md).
 
 Destino das migrations: `src/main/resources/db/migration/`. PostgreSQL é alvo
 para persistência durável; H2 permanece para inicialização local. Flyway foi
@@ -162,6 +168,10 @@ está fora do escopo desta entrega.
 
 ### Rotas
 
+Os caminhos abaixo reproduzem o enunciado. A implementação usa `/api/v1` como
+base e não expõe os caminhos sem prefixo, como documentado no ADR 0004. A
+interpretação do enunciado permanece sujeita à avaliação da entrega.
+
 - `GET /employees`
 - `POST /employees`
 - `DELETE /employees/{id}`
@@ -178,8 +188,8 @@ está fora do escopo desta entrega.
 - Consumidores devem gerar logs e atualizar um histórico durável, sem duplicar
   registros em caso de reentrega.
 - A V1 usa outbox local na mesma transação da mudança e processamento
-  assíncrono, conforme o ADR 0002. A pessoa responsável confirmou sua
-  manutenção nesta etapa.
+  assíncrono. Conforme o ADR 0003, o processamento publica no Kafka e o
+  consumidor de histórico registra os eventos recebidos.
 - As decisões de inativação e retenção da V1 estão no ADR 0002. A busca e a
   unicidade de e-mail mantêm o comportamento documentado no README; definir
   regras adicionais está fora do escopo desta entrega.
@@ -190,13 +200,14 @@ está fora do escopo desta entrega.
   de produto.
 - `docs/spec.md`: arquitetura, domínio, fluxo de eventos, persistência,
   verificações e decisões abertas.
+- `docs/architecture.md`: diagrama e limites da arquitetura implementada.
 - `docs/adr/`: decisões arquiteturais confirmadas; registrar alternativas,
   contexto e consequências. Não criar ADR para uma proposta ainda não aprovada.
 - `AI_USAGE.md`: registro factual do uso de agentes, decisões, intervenções,
   prompts, verificações, limites e métricas conhecidas.
 - `docs/agent-kit/`: catálogo e cenários de avaliação das skills.
-  `docs/ai-sessions/` contém evidência sanitizada em trechos; exportações
-  integrais continuam pendentes.
+  `docs/ai-sessions/` contém trechos sanitizados, inclusive um extrato
+  selecionado dos eventos da sessão; não são sessões integrais.
 - `README.md`: manter arquitetura, build, execução local/Docker, API, Swagger,
   banco padrão, eventos, skills e link para `AI_USAGE.md` atualizados.
 
@@ -241,10 +252,11 @@ Para cada skill, documentar no `SKILL.md`:
 
 Manter em `docs/agent-kit/skills-catalog.md` um catálogo com skills existentes,
 skills consideradas e não criadas e o motivo. Alterações de skill devem ser
-revisadas e avaliadas com cenários reproduzíveis. Usar skills em mudanças reais
-e registrar versões, falhas e correções em `AI_USAGE.md`; não alegar uso ou
-eficácia antes de haver evidência. Para preservar a história, versionar cada
-alteração em Git e não reescrever commits existentes.
+revisadas e avaliadas localmente com cenários reproduzíveis, não no CI. Usar as
+skills aplicáveis após mudanças reais e registrar versões, falhas e correções
+em `AI_USAGE.md`; não alegar uso ou eficácia antes de haver evidência. Para
+preservar a história, versionar cada alteração em Git e não reescrever commits
+existentes.
 
 ## 7. Dados, permissões e limites para agentes
 
@@ -282,9 +294,11 @@ daquela decisão.
 
 Antes de trabalhar, confirme branch, diretório e `git status`. Preserve alterações
 locais existentes e limite o escopo do commit aos arquivos da tarefa. Leia
-`docs/prd.md`, `docs/spec.md` e `AI_USAGE.md`. Os documentos atuais são rascunhos;
-`docs/adr/` registra a escolha de Flyway. O catálogo e os cenários das skills
-estão em `docs/agent-kit/`; `docs/ai-sessions/` contém evidência sanitizada.
+`docs/prd.md`, `docs/spec.md` e `AI_USAGE.md`. PRD e spec são documentos
+vigentes; propostas e decisões em aberto continuam identificadas como tais.
+`docs/adr/` registra decisões aprovadas, incluindo Flyway. O catálogo e os
+cenários das skills estão em `docs/agent-kit/`; `docs/ai-sessions/` contém
+evidência sanitizada.
 
 Não caracterizar o serviço por contextos externos ao produto. A aplicação
 simula uma configuração `prod` local, mas não será usada em produção real.

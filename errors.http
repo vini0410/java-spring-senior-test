@@ -1,23 +1,30 @@
 # Testes manuais de respostas de erro em ambiente local isolado.
 # Nao aponte para producao. Estes blocos nao criam nem excluem dados.
 # Os corpos de erro devem conter status, error e message.
+# Limites do contexto servlet e resposta ja comprometida usam testes automatizados.
 
 @baseUrl = http://localhost:8080
 
 ### Rota inexistente — esperado: 404, message "Recurso não encontrado."
 GET {{baseUrl}}/rota-inexistente-para-teste
 
+### Versao inexistente — esperado: 404, message "Recurso não encontrado."
+GET {{baseUrl}}/api/v2/employees
+
+### Rota de negocio sem prefixo — esperado: 404, message "Recurso não encontrado."
+GET {{baseUrl}}/employees
+
 ### Metodo nao permitido — esperado: 405, message "Método não permitido."
-GET {{baseUrl}}/departments
+GET {{baseUrl}}/api/v1/departments
 
 ### Tipo de conteudo nao suportado — esperado: 415, message "Tipo de conteúdo não suportado."
-POST {{baseUrl}}/departments
+POST {{baseUrl}}/api/v1/departments
 Content-Type: text/plain
 
 conteudo-invalido
 
 ### Formato de resposta nao aceito — esperado: 406, message "Formato de resposta não aceito."
-GET {{baseUrl}}/employees
+GET {{baseUrl}}/api/v1/employees
 Accept: application/xml
 
 ### Fallback sem contexto de erro — esperado: 500, message "Erro interno do servidor."

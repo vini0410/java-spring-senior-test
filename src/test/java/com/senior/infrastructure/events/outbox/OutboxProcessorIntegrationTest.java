@@ -3,16 +3,19 @@ package com.senior.infrastructure.events.outbox;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
+import com.senior.application.employee.interfaces.EmployeeEventPublisher;
 import com.senior.domain.employee.EmployeeCreatedEvent;
 import com.senior.domain.employee.EmployeeEvent;
 import com.senior.domain.employee.EmployeeStatus;
 import com.senior.domain.employee.EmployeeStatusChangedEvent;
-import com.senior.infrastructure.events.consumer.EmployeeEventListener;
 import com.senior.infrastructure.events.consumer.EmployeeHistoryRepository;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -20,18 +23,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(properties = "outbox.polling.enabled=false")
+@SpringBootTest(properties = {"outbox.polling.enabled=false", "spring.kafka.listener.auto-startup=false"})
 class OutboxProcessorIntegrationTest {
     @Autowired OutboxEventRepository outbox;
     @Autowired EmployeeHistoryRepository history;
     @Autowired OutboxProcessor processor;
     @Autowired TransactionTemplate transactions;
     @Autowired JdbcTemplate jdbc;
-    @SpyBean EmployeeEventListener consumer;
+    @MockBean EmployeeEventPublisher publisher;
 
     @BeforeEach
     void clean() {
@@ -40,8 +43,8 @@ class OutboxProcessorIntegrationTest {
     }
 
     @Test
-    void consumesBothEventTypesAndDeduplicatesRedelivery() {
-        Instant now = Instant.now();
+    void publishesBothEventTypesAndMarksThemProcessed() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         EmployeeEvent created = new EmployeeCreatedEvent(1L, now);
         EmployeeEvent changed = new EmployeeStatusChangedEvent(1L, now, EmployeeStatus.ACTIVE, EmployeeStatus.INACTIVE);
         outbox.saveAndFlush(new OutboxEvent(created));
@@ -51,25 +54,20 @@ class OutboxProcessorIntegrationTest {
         processor.process(changed.eventId().toString(), now.plusSeconds(1));
         assertThat(outbox.findById(changed.eventId().toString()).orElseThrow().getState())
                 .isEqualTo(OutboxEvent.State.PROCESSED);
-        assertThat(history.findById(changed.eventId().toString()).orElseThrow().getPreviousStatus())
-                .isEqualTo(EmployeeStatus.ACTIVE);
-        assertThat(history.findById(changed.eventId().toString()).orElseThrow().getNewStatus())
-                .isEqualTo(EmployeeStatus.INACTIVE);
-
-        outbox.saveAndFlush(new OutboxEvent(created));
-        processor.process(created.eventId().toString(), now.plusSeconds(2));
-        assertThat(history.count()).isEqualTo(2);
+        verify(publisher).publish(created);
+        verify(publisher).publish(changed);
+        assertThat(history.count()).isZero();
         assertThat(outbox.findById(created.eventId().toString()).orElseThrow().getState())
                 .isEqualTo(OutboxEvent.State.PROCESSED);
     }
 
     @Test
     void limitsAttemptsAndDoesNotRetryBeforeDelay() {
-        Instant now = Instant.now();
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         EmployeeEvent event = new EmployeeCreatedEvent(1L, now);
         String id = event.eventId().toString();
         outbox.saveAndFlush(new OutboxEvent(event));
-        doThrow(new IllegalStateException("synthetic-secret")).when(consumer).consume(any());
+        doThrow(new IllegalStateException("synthetic-secret")).when(publisher).publish(any());
 
         processor.process(id, now.plusSeconds(1));
         assertThat(outbox.findById(id).orElseThrow().getState()).isEqualTo(OutboxEvent.State.PENDING);
@@ -88,31 +86,33 @@ class OutboxProcessorIntegrationTest {
         assertThat(jdbc.update("update outbox_events set state = 'PENDING', attempts = 0, "
                 + "next_attempt_at = current_timestamp, lease_token = null where event_id = ? and state = 'FAILED'", id))
                 .isEqualTo(1);
-        doCallRealMethod().when(consumer).consume(any());
+        doNothing().when(publisher).publish(any());
         processor.process(id, now.plusSeconds(121));
-        assertThat(history.count()).isEqualTo(1);
+        assertThat(history.count()).isZero();
         assertThat(outbox.findById(id).orElseThrow().getState()).isEqualTo(OutboxEvent.State.PROCESSED);
     }
 
     @Test
-    void rollsBackHistoryIfConsumerFailsAfterWriting() {
-        Instant now = Instant.now();
+    void stalePublisherCannotCompleteAReclaimedLease() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         EmployeeEvent event = new EmployeeCreatedEvent(1L, now);
+        String id = event.eventId().toString();
         outbox.saveAndFlush(new OutboxEvent(event));
         doAnswer(invocation -> {
-            invocation.callRealMethod();
-            throw new IllegalStateException("synthetic-secret");
-        }).when(consumer).consume(any());
+            transactions.executeWithoutResult(status ->
+                    outbox.findByIdForUpdate(id).orElseThrow().claim(now.plusSeconds(32)));
+            return null;
+        }).when(publisher).publish(any());
 
-        processor.process(event.eventId().toString(), now.plusSeconds(1));
+        processor.process(id, now.plusSeconds(1));
         assertThat(history.count()).isZero();
-        assertThat(outbox.findById(event.eventId().toString()).orElseThrow().getState())
-                .isEqualTo(OutboxEvent.State.PENDING);
+        assertThat(outbox.findById(id).orElseThrow().getState()).isEqualTo(OutboxEvent.State.PROCESSING);
+        assertThat(outbox.findById(id).orElseThrow().getAttempts()).isEqualTo(2);
     }
 
     @Test
     void recoversExpiredLeaseAfterInterruptedProcessing() {
-        Instant now = Instant.now();
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         EmployeeEvent event = new EmployeeCreatedEvent(1L, now);
         String id = event.eventId().toString();
         outbox.saveAndFlush(new OutboxEvent(event));
@@ -121,25 +121,25 @@ class OutboxProcessorIntegrationTest {
         processor.process(id, now.plusSeconds(30));
         assertThat(history.count()).isZero();
         processor.process(id, now.plusSeconds(32));
-        assertThat(history.count()).isEqualTo(1);
+        verify(publisher).publish(event);
         assertThat(outbox.findById(id).orElseThrow().getAttempts()).isEqualTo(2);
     }
 
     @Test
     void pollingProcessesAnEligibleEvent() {
-        EmployeeEvent event = new EmployeeCreatedEvent(1L, Instant.now().minusSeconds(1));
+        EmployeeEvent event = new EmployeeCreatedEvent(1L, Instant.now().truncatedTo(ChronoUnit.MICROS).minusSeconds(1));
         outbox.saveAndFlush(new OutboxEvent(event));
 
         new OutboxPolling(outbox, processor).poll();
 
-        assertThat(history.findById(event.eventId().toString())).isPresent();
+        verify(publisher).publish(event);
         assertThat(outbox.findById(event.eventId().toString()).orElseThrow().getState())
                 .isEqualTo(OutboxEvent.State.PROCESSED);
     }
 
     @Test
     void expiredThirdLeaseIsMarkedFailedWithoutFourthAttempt() {
-        Instant now = Instant.now();
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         EmployeeEvent event = new EmployeeCreatedEvent(1L, now);
         String id = event.eventId().toString();
         outbox.saveAndFlush(new OutboxEvent(event));
@@ -157,8 +157,8 @@ class OutboxProcessorIntegrationTest {
     }
 
     @Test
-    void concurrentProcessorsCreateOnlyOneHistoryEntry() throws Exception {
-        Instant now = Instant.now();
+    void concurrentProcessorsClaimAndPublishOnlyOnce() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         EmployeeEvent event = new EmployeeCreatedEvent(1L, now);
         String id = event.eventId().toString();
         outbox.saveAndFlush(new OutboxEvent(event));
@@ -173,7 +173,7 @@ class OutboxProcessorIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
-        assertThat(history.count()).isEqualTo(1);
+        verify(publisher, times(1)).publish(event);
         assertThat(outbox.findById(id).orElseThrow().getAttempts()).isEqualTo(1);
         assertThat(outbox.findById(id).orElseThrow().getState()).isEqualTo(OutboxEvent.State.PROCESSED);
     }

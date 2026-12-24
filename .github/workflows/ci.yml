@@ -23,15 +23,19 @@ jobs:
         run: docker info
       - name: Executar testes e gerar cobertura
         run: mvn -B --no-transfer-progress verify
-      - name: Confirmar execução dos testes PostgreSQL
+      - name: Confirmar execução dos testes PostgreSQL e Kafka
         run: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
-          suite = ET.parse("target/surefire-reports/TEST-com.senior.infrastructure.persistence.PostgresIntegrationTest.xml").getroot()
-          tests = int(suite.get("tests", "0"))
-          skipped = int(suite.get("skipped", "0"))
-          if tests < 1 or skipped:
-              raise SystemExit(f"Testes PostgreSQL não executados: tests={tests}, skipped={skipped}")
+          for name in (
+              "com.senior.infrastructure.persistence.PostgresIntegrationTest",
+              "com.senior.infrastructure.events.kafka.KafkaPostgresIntegrationTest",
+          ):
+              suite = ET.parse(f"target/surefire-reports/TEST-{name}.xml").getroot()
+              tests = int(suite.get("tests", "0"))
+              skipped = int(suite.get("skipped", "0"))
+              if tests < 1 or skipped:
+                  raise SystemExit(f"Testes não executados em {name}: tests={tests}, skipped={skipped}")
           PY
       - name: Publicar relatório de cobertura
         uses: actions/upload-artifact@v4

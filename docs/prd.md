@@ -1,7 +1,10 @@
 # PRD — Serviço de Estrutura Organizacional
 
-**Status:** rascunho inicial
+**Status:** documento vigente, definido pela pessoa responsável em 2026-12-24.
 **Data:** 2026-12-23
+
+O status do documento não transforma itens fora de escopo ou decisões em aberto
+em requisitos aprovados. Alterações futuras devem preservar essa distinção.
 
 ## 1. Contexto e objetivo
 
@@ -51,6 +54,11 @@ fora do escopo desta entrega, que não será executada em produção real.
 | `POST` | `/departments` | Cria departamento |
 | `POST` | `/positions` | Cria cargo |
 
+Os caminhos acima reproduzem o enunciado. Por decisão da pessoa responsável,
+a implementação os expõe apenas sob a base `/api/v1`, conforme o
+[ADR 0004](adr/0004-versionamento-api.md); a interpretação do enunciado está
+sujeita à avaliação da entrega.
+
 ## 4. Requisitos de qualidade
 
 - Regras de negócio independentes de Spring e persistência.
@@ -66,7 +74,7 @@ fora do escopo desta entrega, que não será executada em produção real.
 - Minimização e proteção de dados pessoais em logs, exemplos, documentação e
   contexto fornecido a agentes.
 
-## 5. Critérios de aceite iniciais
+## 5. Critérios de aceite
 
 - Requisições inválidas são rejeitadas com resposta apropriada e não alteram
   dados.

@@ -1,6 +1,6 @@
 # Diário de engenharia com agentes
 
-**Período coberto:** início do trabalho remoto até 2026-12-23.
+**Período coberto:** início do trabalho remoto até 2026-12-24.
 **Estado:** registro em evolução; veja a seção 12 para a primeira skill.
 **Privacidade:** os exemplos e registros não devem conter dados reais de
 colaboradores, segredos ou informações internas restritas.
@@ -49,11 +49,12 @@ colaboradores, segredos ou informações internas restritas.
 | Leitura das regras fornecidas e desenho de `/docs` | Agente livre e pessoa responsável | Converter requisitos em PRD/spec e identificar decisões em aberto |
 | Criação deste diário | Ambos | Preservar o fluxo observado e separar fatos de propostas |
 | Revisão de documentação | Agente seguindo manualmente a skill `revisao-documentacao` | Comparar mudanças Git e contratos; manter revisão humana |
+| Mapeamento de endpoints e roteiros | Agente, com `testes-endpoints`; revisão humana pendente | Relacionar regras, testes e arquivos HTTP; veja as seções 16–19 e 30 |
 
 Os commits disponíveis para a etapa inicial são `79c0595` (aplicação e perfis),
 `02a59b8` (testes de integração e documentação) e `5b3492d` (consistência de
-timestamps). Não há PR ou exportação de sessão preservada no diretório de
-evidências neste momento.
+timestamps). Não havia PR ou exportação de sessão preservada no diretório de
+evidências naquela etapa; para registros posteriores, veja a seção 44.
 
 ## 3. Decisões
 
@@ -120,10 +121,18 @@ evidências neste momento.
 
 ## 5. Evolução das skills
 
-O baseline foi produzido antes da criação de skills. Posteriormente foi criada
-`revisao-documentacao`, descrita na seção 12; os demais recortes seguem em
-avaliação. Ainda não há versões inicial e final da skill a comparar. Não declarar
-eficácia antes de avaliá-la em mudanças reais e verificáveis.
+O baseline foi produzido antes da criação de skills. `revisao-documentacao` foi
+criada para confrontar mudanças e documentos; a revisão inicial foi manual
+(seção 12). Não foi identificada uma falha comprovada da primeira versão seguida
+de ajuste.
+
+`testes-endpoints` surgiu para mapear e testar rotas (seção 16). Sua primeira
+versão não previa manter `.http`; após o pedido humano, as instruções foram
+ampliadas com roteiros e referências às respostas (seções 17–19). A mudança
+ocorreu antes de `bc0af99`, que já contém a versão ampliada. A seção 44 aponta
+os eventos históricos e distingue lacuna de escopo de falha de execução.
+Os dois recortes e seus limites de avaliação estão no
+[catálogo](docs/agent-kit/skills-catalog.md).
 
 ## 6. Prompts e skills da etapa inicial
 
@@ -167,7 +176,8 @@ antes de virarem comportamento.
   registram mudanças, mas não fornecem uma medição confiável de autoria por
   ferramenta.
 - Tokens/custo em USD: indisponíveis no histórico.
-- Sessões exportadas: nenhuma preservada até agora.
+- Sessões exportadas na etapa inicial: nenhuma preservada; veja a seção 44
+  para o extrato posterior.
 
 ## 10. O que eu faria diferente
 
@@ -696,3 +706,356 @@ um prompt falho. Esse requisito do diário continua pendente.
   `actionlint` não estava disponível. A skill `revisao-documentacao` foi
   invocada; a execução ajustada do workflow no GitHub e seus testes ainda
   precisam ser validados.
+
+## 39. Validação do Compose e do CI — 2026-12-24
+
+- A pessoa responsável informou o merge e a atualização da `main`; foi criada
+  a branch `feature/validacao-compose`. A
+  [execução do CI no PR 4](https://github.com/vini0410/java-spring-senior-test/actions/runs/51585002560)
+  passou, incluindo Java 17, `mvn verify`, conferência dos testes PostgreSQL e
+  publicação do relatório JaCoCo. O repositório foi consultado e estava público.
+- O socket Docker padrão recusou acesso. Uma API Podman rootless temporária
+  respondeu ao cliente Docker; os dois arquivos Compose passaram em `config -q`.
+  Com `compose.yaml`, projeto próprio, portas aleatórias em loopback e banco
+  descartável, `docker compose up -d --build` construiu a imagem e iniciou o
+  PostgreSQL 17 e a aplicação. O build registrou 70 testes, sem falhas, dos
+  quais dois testes PostgreSQL foram ignorados: estes foram executados no CI
+  acima, não nesse build. O daemon Docker padrão não foi validado.
+- A aplicação respondeu `UP`. No banco descartável, Flyway registrou a V1 com
+  sucesso; foram conferidas as tabelas e as constraints de colaboradores.
+  Requisições com dados sintéticos criaram departamento, cargo e colaborador,
+  verificaram listagem e busca e inativaram duas vezes com `204`. A consulta ao
+  banco confirmou dois eventos processados, dois registros de histórico e
+  status `INACTIVE`. Isso não comprova todos os cenários ou a aceitação da
+  outbox frente às tecnologias do enunciado.
+- Os containers, a rede, o volume e a imagem do projeto descartável foram
+  removidos e a API temporária foi encerrada, sem usar o banco da pessoa
+  responsável. O build criou o builder compartilhável `buildx_buildkit_default`;
+  ele e seu cache foram preservados para não interromper outros possíveis usos.
+- A skill `revisao-documentacao` foi invocada para conferir esta atualização
+  contra o código, a configuração e os demais documentos; não substitui testes
+  nem revisão humana. Nenhum subagente foi usado nesta validação.
+
+## 40. Diagrama da arquitetura atual — 2026-12-24
+
+- Foi acrescentado `docs/architecture.md`, com diagrama Mermaid do fluxo HTTP,
+  persistência e processamento local da outbox. O texto diferencia a
+  implementação do desenho alvo e não presume broker ou consumidores externos.
+- Uma busca assistida por subagente localizou os componentes pertinentes;
+  controller, adaptador JPA, agendador, processador, consumidor e perfis foram
+  conferidos diretamente. O diagrama não substitui revisão humana ou testes.
+- A skill `revisao-documentacao` foi aplicada às mudanças rastreadas não staged
+  e ao diagrama não rastreado, sem alterações no índice; não foram identificadas
+  divergências adicionais no escopo. `git diff --check` passou. A renderização
+  Mermaid não foi verificada nesta sessão.
+
+## 41. Evidência sanitizada da validação — 2026-12-24
+
+- O trecho selecionado em
+  [`docs/ai-sessions/2026-12-24-compose.md`](docs/ai-sessions/2026-12-24-compose.md)
+  registra o pedido e os resultados observados sem portas ou caminhos locais.
+  Não é exportação integral e não comprova um prompt falho reescrito.
+- Naquela etapa, a revisão documental incluiu o novo arquivo e seus vínculos;
+  avaliação controlada das skills, evidências adicionais e revisão humana
+  ainda estavam pendentes.
+
+## 42. Outbox com Kafka — 2026-12-24
+
+- A pessoa responsável autorizou o commit da etapa anterior, criado como
+  `d5832e8`, e aprovou a substituição do consumo direto por Kafka. O
+  [ADR 0003](docs/adr/0003-outbox-kafka.md) registra a decisão e seus limites;
+  o ADR 0002 mantém as demais decisões históricas.
+- O processador da outbox passou a publicar por uma porta de aplicação e um
+  adaptador Spring Kafka. A conclusão da outbox ocorre após confirmação do
+  broker; o consumidor grava o histórico em transação separada e confirma o
+  offset depois. A chave é o ID do colaborador, e o contrato versionado não
+  contém nome ou e-mail. A entrega admite duplicação e não garante ordenação.
+- A primeira execução dos testes da outbox encontrou diferenças de precisão
+  temporal entre o valor sintético e o banco H2; a preparação dos testes foi
+  ajustada para microssegundos. Uma tentativa inicial de simular falha com
+  spy do repositório não recuperou o consumo; foi substituída por uma
+  constraint temporária no PostgreSQL descartável para provocar falha real.
+- `mvn -B --no-transfer-progress verify` com Java 21 e Testcontainers via
+  Podman passou com 75 testes, sem ignorados. Os testes incluíram PostgreSQL,
+  Kafka, falha e reentrega do consumidor e deduplicação. O build da imagem com
+  Java 17 também passou com 75 testes, dos quais três foram ignorados por não
+  haver runtime de containers dentro do build. O CI atualizado, incluindo a
+  exigência do teste Kafka, ainda não foi executado no GitHub.
+- O Compose completo foi construído e exercitado com Podman rootless, portas,
+  tópico, grupo e volumes próprios: saúde, criação, inativação, dois eventos
+  publicados e dois registros de histórico foram confirmados. Uma aplicação
+  temporária no host, com H2 descartável e grupo separado, consumiu os eventos
+  pelo listener exposto do Kafka.
+- Em outro ensaio isolado, Kafka ficou indisponível e a publicação permaneceu
+  pendente. O broker retornou após o limite de três tentativas e o evento ficou
+  `FAILED`; com a aplicação interrompida, a recuperação manual documentada foi
+  aplicada somente ao banco descartável e a publicação e o histórico foram
+  confirmados. Isso não comprova recuperação automática depois do limite.
+- Containers, redes, volumes e imagens dos projetos de teste foram removidos e
+  o socket temporário foi encerrado; o builder compartilhável anterior foi
+  preservado. Uma busca assistida por subagente ajudou a localizar a
+  implementação existente. A skill `revisao-documentacao` foi aplicada aos
+  arquivos rastreados não staged e aos novos arquivos não rastreados; o índice
+  estava vazio. Links locais, sintaxe YAML e Compose e `git diff --check` foram
+  conferidos. A skill não substitui a revisão humana. Nenhum commit foi criado
+  para a refatoração.
+
+## 43. Avaliação controlada parcial das skills — 2026-12-24
+
+- Após autorização, a integração Kafka foi commitada como `a049e9b`. Para o
+  próximo passo, o agente preparou uma cópia Git descartável desse commit,
+  com alteração sintética staged e outra unstaged no mesmo controller. A
+  árvore e o índice reais não foram usados para criar o cenário.
+- O agente aplicou `revisao-documentacao` e depois `testes-endpoints`. A
+  primeira identificou a diferença entre índice, árvore, README, anotação
+  OpenAPI, roteiro manual, spec e teste existente. A segunda atualizou somente
+  o roteiro e o README da cópia e preservou os blocos de erro; deixou relatadas
+  as divergências em código e spec, sem aprovar a mudança de contrato.
+- O teste MockMvc selecionado foi executado na cópia, com H2 em memória e
+  polling/consumidor Kafka desativados: uma falha esperada, pois esperava `201`
+  e recebeu `202`. O índice não foi executado; o REST Client e o OpenAPI gerado
+  não foram verificados. Comandos, versões, relatório e limites estão nos
+  arquivos de avaliação em `docs/agent-kit/`.
+- O próprio agente criou o cenário e conhecia os resultados esperados; não houve
+  avaliação cega, independente ou de qualidade ao longo do tempo. Não houve
+  subagente. Naquela etapa, os demais cenários continuavam pendentes, e os trechos
+  existentes não comprovavam um prompt falho reescrito.
+- A skill `revisao-documentacao` também foi aplicada a estas atualizações
+  documentais; a revisão não substitui testes ou revisão humana.
+
+## 44. Auditoria do kit de skills — 2026-12-24
+
+- A pedido da pessoa responsável, o agente confrontou o enunciado, as skills,
+  o diário, os commits e os eventos disponíveis da sessão. O catálogo foi
+  ampliado com recortes, relação com ADRs, instruções de uso, permissões,
+  privacidade, salvaguardas, evidências e limites. Nenhuma skill foi criada
+  ou alterada.
+- Os eventos locais mostram que a primeira instrução de `testes-endpoints` não
+  incluía manutenção de `.http`; após o pedido humano, ela foi ampliada. O
+  primeiro roteiro também exigia cópia de IDs antes do ajuste para referências.
+  Isso demonstra uma lacuna de escopo e sua correção, não uma falha observada
+  de execução da skill original. A primeira versão não estava em commit
+  separado; `bc0af99` já contém a versão ampliada.
+- Foi gerado um extrato selecionado e sanitizado em
+  [`docs/ai-sessions/2026-12-23-skills-extrato.jsonl`](docs/ai-sessions/2026-12-23-skills-extrato.jsonl),
+  com mensagens reais e trechos literais dos patches, sem outros metadados.
+  Não é sessão integral. O enunciado pede sessões exportadas sanitizadas, mas
+  não exige exportação integral; a suficiência do extrato cabe à revisão humana.
+- Não foi localizada evidência equivalente de falha da primeira versão de
+  `revisao-documentacao`. A suficiência da lacuna de escopo de endpoints como
+  exemplo de instrução falha e reescrita também requer revisão humana; não se
+  deve apresentá-la como falha de execução comprovada.
+- O agente realizou a análise diretamente, sem subagente nesta etapa. A skill
+  `revisao-documentacao` foi aplicada à atualização, sem substituir testes ou
+  revisão humana.
+- Os 12 registros do extrato foram comparados aos eventos locais; destinos de
+  links, commits, merge do PR e snapshots das skills foram conferidos.
+  `git diff --check` passou. A suíte da aplicação não foi repetida para esta
+  alteração documental.
+
+## 45. Evolução das skills e guardrails — 2026-12-24
+
+- A pedido da pessoa responsável, foram documentados caminhos possíveis para
+  evolução de cada skill e guardrails de contratos HTTP, eventos, persistência,
+  CI e revisão. O catálogo distingue controles existentes de propostas ainda
+  não implementadas, sem aprovar novas políticas ou criar novas skills.
+- O agente conferiu o workflow e testes existentes para não apresentar
+  cobertura completa, proteção de branch ou compatibilidade automática como
+  fatos. A skill `revisao-documentacao` foi aplicada; não houve subagente.
+- Os destinos locais dos links e `git diff --check` passaram. A suíte da
+  aplicação não foi repetida, pois a mudança é documental.
+
+## 46. Versionamento da API — 2026-12-24
+
+- Após autorização, a auditoria das skills foi commitada como `b35eb7d`.
+  Inicialmente, a pessoa responsável escolheu o prefixo `/api/v1` com
+  preservação das rotas existentes sem prefixo. Essa decisão foi revista na
+  etapa seguinte, registrada no ADR 0004 e na seção 47.
+- Na primeira versão, o mesmo controller expunha as duas formas das seis
+  operações de negócio. Foram atualizados o OpenAPI, os roteiros `.http` e a
+  documentação; os endpoints de documentação e saúde continuaram sem o prefixo.
+- Em uma cópia isolada, os três testes novos falharam na versão anterior pela
+  ausência das rotas e do contrato versionados. Com a alteração,
+  `OrganizationIntegrationTest` e `OpenApiIntegrationTest` passaram: 16 testes,
+  sem falhas ou ignorados, usando H2 em memória e polling e consumidor Kafka
+  desativados.
+- Uma aplicação própria com H2 descartável recebeu 30 requisições dos cinco
+  roteiros `.http`; os status e as mensagens esperadas dos cenários de erro
+  foram confirmados, assim como a equivalência das listagens versionada e
+  legada. Um script simulou as variáveis e referências dos roteiros; a
+  extensão REST Client não foi executada. A suíte completa não foi repetida.
+- As skills `testes-endpoints` e `revisao-documentacao` foram aplicadas; elas
+  não substituem a revisão humana. A evolução da API continua sem novo commit.
+
+## 47. Remoção dos aliases sem versão — 2026-12-24
+
+- Após esclarecimento, a pessoa responsável decidiu manter apenas as rotas
+  de negócio sob `/api/v1`. Os caminhos antigos foram removidos; clientes
+  anteriores precisam acrescentar o prefixo. O ADR 0004 registra a decisão e
+  a interpretação do enunciado, que permanece sujeita à avaliação da entrega.
+- Os testes e roteiros foram adaptados. Em cópia isolada da versão com aliases,
+  os dois testes de regressão falharam como esperado: a rota antiga retornou
+  `200` em vez de `404` e ainda constava no OpenAPI. Com a alteração, passaram
+  26 testes de API, erros, OpenAPI e logs em H2 descartável. O teste de
+  remoção foi ampliado e passou novamente, verificando que um `DELETE` antigo
+  não altera colaborador existente nem gera evento.
+- Os testes alterados de PostgreSQL e Kafka também passaram em containers
+  descartáveis: três testes, sem falhas ou ignorados. A primeira tentativa de
+  criar um socket Podman em caminho longo falhou; um caminho curto exclusivo
+  funcionou. Os três containers criados pela execução foram removidos pelo
+  Testcontainers; outros containers foram preservados.
+- Os cinco roteiros `.http` foram exercitados contra aplicação própria em H2:
+  30 requisições com os status esperados e mensagens de erro documentadas.
+  As referências foram simuladas por script, não pela extensão REST Client.
+  A aplicação e o socket temporários foram encerrados. A suíte completa não
+  foi repetida.
+- O agente trabalhou diretamente, sem subagente, e aplicou `testes-endpoints`
+  e `revisao-documentacao`. As skills não substituem revisão humana.
+
+## 48. Evidências das skills e testes de baixa cobertura — 2026-12-24
+
+- A pessoa responsável informou ter revisado a escolha do caminho base
+  `/api/v1`. O agente confrontou os itens do kit no enunciado com o catálogo,
+  o diário e as evidências disponíveis. Os tópicos solicitados estão
+  documentados, mas a falha seguida de ajuste da primeira versão de
+  `revisao-documentacao` não foi comprovada; a lacuna e ajuste de
+  `testes-endpoints` não comprovam execução falha. A suficiência dessas
+  evidências e do prompt falho permanece para revisão humana.
+- O [CI do PR 6](https://github.com/vini0410/java-spring-senior-test/actions/runs/51603788384)
+  passou para `26357ad`. O relatório JaCoCo dessa execução, em Java 17, foi
+  usado como referência para selecionar oito classes com linhas ou branches
+  pouco exercitados. Uma busca assistida ajudou a localizar fontes e testes.
+- Foram adicionados testes de rejeição de eventos incompletos e inválidos sem
+  gravar histórico, preservação da interrupção no publicador, referências
+  obrigatórias de colaborador, fallback HTTP, resposta comprometida,
+  sanitização de erro e logs sem rota. Nenhuma regra da aplicação foi alterada.
+  Os 21 testes das cinco classes selecionadas passaram em cópia descartável.
+- Para comparar cobertura consolidada, uma única execução foi feita na cópia:
+  `mvn -B --no-transfer-progress '-Dspring.datasource.url=jdbc:h2:mem:coverage_review;DB_CLOSE_DELAY=-1' -Dspring.profiles.active=local verify`.
+  Foram usados Java 21, H2 em memória e PostgreSQL/Kafka descartáveis via
+  Testcontainers, com socket Podman próprio, `TESTCONTAINERS_RYUK_DISABLED=true`
+  e `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1`: 85 testes, sem falhas ou
+  ignorados. A cobertura de linhas foi de 475/500 no CI para 481/500
+  localmente; branches, de 173/219 para 196/219. Os ambientes usam versões
+  Java distintas, e cobertura não demonstra correção ou qualidade por si só.
+  O CI anterior não inclui os novos testes.
+
+| Classe | Linhas CI → local | Branches CI → local |
+| --- | --- | --- |
+| `ApiExceptionHandler` | 10/11 → 11/11 | 3/6 → 4/6 |
+| `FallbackErrorController` | 5/5 → 5/5 | 3/6 → 6/6 |
+| `KafkaEmployeeEventConsumer` | 14/14 → 14/14 | 1/2 → 2/2 |
+| `EmployeeEventMessage` | 10/11 → 11/11 | 13/22 → 22/22 |
+| `Employee` de domínio | 7/7 → 7/7 | 9/14 → 14/14 |
+| `ApiErrors` | 24/30 → 25/30 | 17/25 → 20/25 |
+| `HttpErrorLoggingFilter` | 8/8 → 8/8 | 3/4 → 4/4 |
+| `KafkaEmployeeEventPublisher` | 11/14 → 14/14 | não se aplica |
+
+- Os containers criados pelo Testcontainers foram removidos; serviços e
+  containers preexistentes foram preservados. Os testes de contexto servlet
+  usam mocks e não foram executados pelo REST Client. As skills
+  `testes-endpoints` e `revisao-documentacao` foram aplicadas; não substituem
+  revisão humana. Nenhum commit foi criado para esta etapa.
+
+## 49. Conferência do enunciado — 2026-12-24
+
+- Após autorização, a etapa anterior foi commitada como `19f18bb`. A pessoa
+  responsável solicitou uma conferência do enunciado; o agente comparou seus
+  itens com código, testes, documentação, histórico e o CI, sem subagente e
+  sem alterar a aplicação. A skill `revisao-documentacao` foi aplicada ao
+  registro; a análise não substitui a avaliação humana.
+- Campos das três entidades, seis operações, eventos Kafka, logs, histórico,
+  JPA e migration foram localizados. As rotas existem somente sob `/api/v1`,
+  decisão revisada pela pessoa responsável no ADR 0004; o enunciado lista os
+  caminhos sem prefixo e sua aceitação permanece sujeita ao avaliador.
+- Há invariantes e value objects no domínio, uma operação de inativação em
+  `Employee`, portas e separação de camadas; não foram encontrados serviços
+  próprios no pacote de domínio. O enunciado menciona serviços de domínio e
+  agregados: sua aderência arquitetural merece revisão, sem presumir que criar
+  classes artificiais resolva uma necessidade de negócio.
+- O `compose.yaml` fornece PostgreSQL e é descoberto pelo Docker Compose, mas
+  o nome literal `docker-compose.yml` do enunciado não existe. O README mostra
+  build via Compose e execução/testes Maven, mas não detalha `mvn package` ou
+  `docker build`/`docker run` isolados. A aplicação no host foi validada com
+  Kafka em container; o fluxo completo sem nenhum container não foi comprovado.
+- PRD, spec, ADRs, README, skills, salvaguardas e evidências estão presentes.
+  Ainda não há evidência comprovada de prompt falho reescrito ou de falha e
+  ajuste da primeira versão de `revisao-documentacao`; o ensaio das skills é
+  parcial. O diário informa que tempo, proporção de código e custo não foram
+  mensurados, em vez de fornecer estimativas não fundamentadas.
+- O relatório do CI para `26357ad` registra domínio com 50/50 linhas e 39/46
+  branches e aplicação com 37/37 linhas e 2/2 branches. A etapa anterior
+  registrou 85 testes passando localmente em `19f18bb`; não foram reexecutados
+  nesta conferência. O PR 6 ainda apontava para `26357ad`, portanto o commit
+  posterior não estava validado no GitHub. O repositório foi confirmado
+  público; envio do link e revisão de entrega permanecem humanos.
+
+## 50. Status documental e proposta de avaliação de skills — 2026-12-24
+
+- A pessoa responsável pediu que PRD, spec e documentos relacionados deixassem
+  de ser rascunhos. O agente marcou PRD e spec como documentos vigentes e
+  atualizou as referências no README e em `project_structure.md`. Os ADRs já
+  tinham status de decisões aceitas; propostas, histórico, escopo excluído e
+  decisões ainda abertas preservam sua identificação.
+- A pedido da pessoa responsável, o agente também descreveu no catálogo uma
+  proposta de avaliação periódica com cenários sintéticos, avaliação separada,
+  registro sanitizado e comparação entre execuções. Frequência, critérios e
+  automação permanecem por decidir. Nenhuma avaliação periódica foi executada
+  ou comprovada nesta etapa.
+- A skill `revisao-documentacao` foi aplicada à alteração documental. Não foram
+  alterados código, contratos, índice ou histórico; não houve subagente, commit
+  ou merge. Como a alteração é documental, a suíte de testes não foi executada.
+
+## 51. Decisão sobre avaliação local das skills — 2026-12-24
+
+- A pessoa responsável aprovou a ideia de avaliação e definiu que as skills
+  aplicáveis sejam executadas localmente após alterações, não no CI. Quando uma
+  skill ou seus padrões mudarem, devem ser avaliados localmente os cenários
+  pertinentes; a seleção acompanha o escopo, sem repetir toda a suíte a cada
+  microalteração.
+- O agente atualizou catálogo, spec e estrutura para registrar a decisão. A
+  verificação das skills ainda não tem rotina comprovada ao longo do tempo, e
+  uma avaliação independente continua desejável quando viável.
+- A skill `revisao-documentacao` foi aplicada às mudanças documentais; a suíte
+  de testes da aplicação não foi reexecutada nesta etapa.
+
+## 52. Reorganização do README — 2026-12-24
+
+- Após o commit documental autorizado `303dc39`, a pessoa responsável pediu a
+  reorganização do README conforme os itens do enunciado. O agente reorganizou
+  arquitetura, pré-requisitos, build, testes, execução local, Docker e Compose,
+  e reuniu as seis rotas com exemplos de chamadas. Os requisitos-alvo e as
+  limitações continuam distintos do comportamento implementado.
+- Foram documentados `mvn package` e uma alternativa de `docker build` e
+  `docker run` com H2 e Kafka no Compose. O comando de container isolado não foi
+  executado nesta etapa; a validação anterior do Compose completo com Podman
+  permanece descrita separadamente. A estimativa de tempo e proporção de código
+  continua ausente por falta de dados, sem afetar a transcrição do requisito.
+- A skill `revisao-documentacao` foi aplicada, sem subagente. Nenhum código,
+  contrato ou configuração foi alterado; por ser uma mudança documental, a
+  suíte de testes da aplicação não foi reexecutada.
+- `git diff --check` e a verificação de sintaxe dos blocos shell com `bash -n`
+  passaram. `docker compose -p organization-demo config` confirmou os serviços
+  e a rede do exemplo sem iniciar containers; isso não comprova a execução do
+  `docker run`.
+
+## 53. Extração dos DTOs HTTP — 2026-12-24
+
+- A pedido da pessoa responsável, o agente moveu os seis records de entrada e
+  saída de `OrganizationController` para `OrganizationDtos.java`, no mesmo
+  pacote. Campos, anotações de validação, mapeamento e operações HTTP foram
+  preservados. Os demais records da aplicação já estavam em arquivos próprios;
+  não foram encontradas outras declarações equivalentes dentro de controllers.
+- README e `project_structure.md` descrevem a localização dos DTOs. Os roteiros
+  `employee.http`, `department.http` e `position.http` receberam informações
+  sobre validações existentes, sem mudar as requisições. Foram aplicadas as
+  skills `testes-endpoints` e `revisao-documentacao`; os roteiros não foram
+  executados no REST Client e não houve subagente.
+- Com Java 21, perfil `local`, H2 em memória, Flyway e polling/consumidor Kafka
+  desativados, `mvn test` com os seletores
+  `OrganizationIntegrationTest,OpenApiIntegrationTest` executou 15 testes, sem
+  falhas ou ignorados. O OpenAPI foi verificado pelas asserções existentes.
+  `InvocationLoggingIntegrationTest` executou mais 7 testes, sem falhas ou
+  ignorados, verificando também a serialização e o mascaramento dos DTOs nos
+  logs. Os bancos de teste foram locais e independentes; não foram reexecutados
+  testes com PostgreSQL ou Kafka.
