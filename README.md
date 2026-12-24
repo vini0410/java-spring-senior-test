@@ -4,6 +4,12 @@ Java 17, Spring Boot e JPA. Execute localmente com `mvn spring-boot:run`; o perf
 `local` é o padrão e usa H2 em memória (os dados são perdidos ao parar a aplicação).
 Execute os testes com `mvn test`.
 
+`mvn verify` também gera o relatório de cobertura em
+`target/site/jacoco/index.html`. Os testes com Testcontainers iniciam um
+PostgreSQL descartável e exigem um runtime compatível com Docker; quando não
+disponível, são ignorados e isso aparece no resultado do Maven. O CI exige que
+esses testes executem, sem ignorá-los. Nunca configure testes para um banco real.
+
 ## Organização e estado
 
 O código usa `com.senior`: os fluxos de departamento, cargo e colaborador têm
