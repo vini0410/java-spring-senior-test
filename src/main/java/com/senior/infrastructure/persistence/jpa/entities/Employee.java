@@ -39,8 +39,8 @@ public class Employee {
     protected Employee() {}
 
     public Employee(com.senior.domain.employee.Employee employee, Department department, Position position) {
-        this.name = employee.name();
-        this.email = employee.email();
+        this.name = employee.name().value();
+        this.email = employee.email().value();
         this.department = department;
         this.position = position;
         this.createdAt = employee.createdAt();

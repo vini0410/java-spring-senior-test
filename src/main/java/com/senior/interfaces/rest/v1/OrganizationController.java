@@ -53,8 +53,8 @@ class OrganizationController {
     record EmployeeResponse(Long id, String name, String email, Long departmentId, Long positionId,
                             Instant createdAt, EmployeeStatus status) {
         static EmployeeResponse from(Employee employee) {
-            return new EmployeeResponse(employee.id(), employee.name(), employee.email(), employee.departmentId(),
-                    employee.positionId(), employee.createdAt(), employee.status());
+            return new EmployeeResponse(employee.id(), employee.name().value(), employee.email().value(),
+                    employee.departmentId().value(), employee.positionId().value(), employee.createdAt(), employee.status());
         }
     }
     record DepartmentRequest(@NotBlank @Size(max = 255) String name,

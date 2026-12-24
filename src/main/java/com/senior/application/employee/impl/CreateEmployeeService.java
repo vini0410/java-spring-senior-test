@@ -22,7 +22,7 @@ public class CreateEmployeeService implements CreateEmployee {
         return unitOfWork.execute(transaction -> {
             transaction.requireDepartment(departmentId);
             transaction.requirePosition(positionId);
-            Employee employee = transaction.insert(new Employee(null, name, email, departmentId, positionId,
+            Employee employee = transaction.insert(Employee.fromValues(null, name, email, departmentId, positionId,
                     clock.instant().truncatedTo(ChronoUnit.MICROS), EmployeeStatus.ACTIVE));
             transaction.addEvent(new EmployeeCreatedEvent(employee.id(), employee.createdAt()));
             return employee;
