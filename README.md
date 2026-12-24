@@ -8,6 +8,8 @@ Execute os testes com `mvn test`.
 
 O código usa `com.senior`: os fluxos de departamento, cargo e colaborador têm
 domínio, casos de uso e portas independentes de frameworks, com adaptadores JPA.
+A infraestrutura JPA organiza entidades em `entities/`, contratos Spring Data
+em `repositories/` e adaptadores das portas da aplicação em `stores/`.
 A criação e inativação de colaboradores usam uma porta transacional para manter
 colaborador e evento da outbox no mesmo commit. O controller está em
 `interfaces/rest/v1`; o pacote não altera as rotas. A separação da infraestrutura

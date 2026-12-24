@@ -484,3 +484,19 @@ antes de virarem comportamento.
   PostgreSQL, Java 17 e execução dos roteiros na extensão REST Client não foram
   verificados. Os procedimentos de revisão documental e endpoints foram
   aplicados manualmente; a invocação formal das skills não foi realizada.
+
+## 27. Organização da persistência JPA — 2026-12-23
+
+- As entidades, interfaces de repositório Spring Data e adaptadores das portas
+  da aplicação foram separados em `persistence/jpa/entities`, `repositories` e
+  `stores`. Os imports foram ajustados; o construtor e a operação de atualização
+  da entidade JPA de colaborador passaram a ser públicos para o adaptador em
+  outro pacote. Não houve alteração intencional de rotas ou regras.
+- `mvn verify` passou com 59 testes em Java 21 e H2 isolado. Em cópias
+  temporárias, um build incremental a partir dos artefatos anteriores não
+  conservou as classes principais nos pacotes antigos; o schema anterior e
+  dados sintéticos foram validados com o perfil `prod` em H2 de arquivo isolado,
+  incluindo consultas e inativação repetida.
+- README, spec e mapa da estrutura foram atualizados. O procedimento da skill
+  de revisão documental foi aplicado manualmente; sua invocação formal não foi
+  realizada. PostgreSQL, migrations e Java 17 não foram verificados.
