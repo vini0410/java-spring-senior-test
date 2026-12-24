@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.senior.application.department.interfaces.CreateDepartment;
 import com.senior.application.employee.impl.OrganizationService;
+import com.senior.application.position.interfaces.CreatePosition;
 import com.senior.infrastructure.web.ApiExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,8 @@ class ApiExceptionHandlerTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new OrganizationController(organization, department))
+        mvc = MockMvcBuilders.standaloneSetup(
+                        new OrganizationController(organization, department, mock(CreatePosition.class)))
                 .setControllerAdvice(new ApiExceptionHandler()).build();
     }
 

@@ -40,14 +40,6 @@ public class OrganizationService {
         }
     }
 
-    public record PositionView(Long id, String title, String level) {}
-
-    @Transactional
-    public PositionView createPosition(String title, String level) {
-        Position position = positions.save(new Position(title, level));
-        return new PositionView(position.getId(), position.getTitle(), position.getLevel());
-    }
-
     @Transactional(readOnly = true)
     public List<EmployeeView> list(String department) {
         return (department == null ? employees.findAll() : employees.findByDepartmentNameIgnoreCase(department))
