@@ -1,0 +1,13 @@
+@baseUrl = http://localhost:8080
+
+### Contrato OpenAPI em JSON — 200
+GET {{baseUrl}}/v3/api-docs
+Accept: application/json
+
+### Contrato OpenAPI em YAML — 200
+GET {{baseUrl}}/v3/api-docs.yaml
+Accept: application/vnd.oai.openapi
+
+### Página Swagger UI — 200
+GET {{baseUrl}}/swagger-ui/index.html
+Accept: text/html

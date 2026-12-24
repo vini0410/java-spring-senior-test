@@ -1,4 +1,4 @@
-package com.senior.infrastructure.persistence.jpa;
+package com.senior.infrastructure.persistence.jpa.stores;
 
 import com.senior.application.employee.interfaces.EmployeeQueries;
 import com.senior.application.employee.interfaces.EmployeeResourceNotFoundException;
@@ -9,6 +9,9 @@ import com.senior.domain.employee.EmployeeEvent;
 import com.senior.domain.employee.EmployeeStatus;
 import com.senior.infrastructure.events.outbox.OutboxEvent;
 import com.senior.infrastructure.events.outbox.OutboxEventRepository;
+import com.senior.infrastructure.persistence.jpa.repositories.DepartmentRepository;
+import com.senior.infrastructure.persistence.jpa.repositories.EmployeeRepository;
+import com.senior.infrastructure.persistence.jpa.repositories.PositionRepository;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -44,8 +47,8 @@ public class JpaEmployeeStore implements EmployeeUnitOfWork, EmployeeQueries {
                 .stream().map(JpaEmployeeStore::toDomain).toList();
     }
 
-    private static Employee toDomain(com.senior.infrastructure.persistence.jpa.Employee employee) {
-        return new Employee(employee.getId(), employee.getName(), employee.getEmail(),
+    private static Employee toDomain(com.senior.infrastructure.persistence.jpa.entities.Employee employee) {
+        return Employee.fromValues(employee.getId(), employee.getName(), employee.getEmail(),
                 employee.getDepartment().getId(), employee.getPosition().getId(),
                 employee.getCreatedAt(), employee.getStatus());
     }
@@ -63,8 +66,9 @@ public class JpaEmployeeStore implements EmployeeUnitOfWork, EmployeeQueries {
 
         @Override
         public Employee insert(Employee employee) {
-            var entity = new com.senior.infrastructure.persistence.jpa.Employee(employee,
-                    departments.getReferenceById(employee.departmentId()), positions.getReferenceById(employee.positionId()));
+            var entity = new com.senior.infrastructure.persistence.jpa.entities.Employee(employee,
+                    departments.getReferenceById(employee.departmentId().value()),
+                    positions.getReferenceById(employee.positionId().value()));
             return toDomain(employees.saveAndFlush(entity));
         }
 

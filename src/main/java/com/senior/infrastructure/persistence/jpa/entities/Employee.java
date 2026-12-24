@@ -1,4 +1,4 @@
-package com.senior.infrastructure.persistence.jpa;
+package com.senior.infrastructure.persistence.jpa.entities;
 
 import java.time.Instant;
 import com.senior.domain.employee.EmployeeStatus;
@@ -38,9 +38,9 @@ public class Employee {
 
     protected Employee() {}
 
-    Employee(com.senior.domain.employee.Employee employee, Department department, Position position) {
-        this.name = employee.name();
-        this.email = employee.email();
+    public Employee(com.senior.domain.employee.Employee employee, Department department, Position position) {
+        this.name = employee.name().value();
+        this.email = employee.email().value();
         this.department = department;
         this.position = position;
         this.createdAt = employee.createdAt();
@@ -55,7 +55,7 @@ public class Employee {
     public Instant getCreatedAt() { return createdAt; }
     public EmployeeStatus getStatus() { return status; }
 
-    void updateStatus(EmployeeStatus status) {
+    public void updateStatus(EmployeeStatus status) {
         this.status = status;
     }
 }

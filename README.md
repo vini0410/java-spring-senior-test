@@ -4,22 +4,79 @@ Java 17, Spring Boot e JPA. Execute localmente com `mvn spring-boot:run`; o perf
 `local` é o padrão e usa H2 em memória (os dados são perdidos ao parar a aplicação).
 Execute os testes com `mvn test`.
 
+`mvn verify` também gera o relatório de cobertura em
+`target/site/jacoco/index.html`. Os testes com Testcontainers iniciam um
+PostgreSQL descartável e exigem um runtime compatível com Docker; quando não
+disponível, são ignorados e isso aparece no resultado do Maven. O CI exige que
+esses testes executem, sem ignorá-los. Nunca configure testes para um banco real.
+O checkout do CI configura `GIT_DEFAULT_HASH=sha256`, pois o repositório usa
+objetos Git SHA-256; a execução ajustada no GitHub ainda precisa ser validada.
+
 ## Organização e estado
 
 O código usa `com.senior`: os fluxos de departamento, cargo e colaborador têm
 domínio, casos de uso e portas independentes de frameworks, com adaptadores JPA.
+A infraestrutura JPA organiza entidades em `entities/`, contratos Spring Data
+em `repositories/` e adaptadores das portas da aplicação em `stores/`.
 A criação e inativação de colaboradores usam uma porta transacional para manter
 colaborador e evento da outbox no mesmo commit. O controller está em
 `interfaces/rest/v1`; o pacote não altera as rotas. A separação da infraestrutura
 de eventos e outras partes do desenho alvo ainda precisa evoluir. Veja
 [`project_structure.md`](project_structure.md) e [`docs/spec.md`](docs/spec.md).
 
-Docker Compose, Swagger/OpenAPI e migrations ainda não foram implementados.
-A outbox e o histórico são persistidos no banco configurado, mas o H2 padrão
-é em memória e não sobrevive ao encerramento. Flyway foi escolhido para as migrations futuras; veja o
+O domínio de colaboradores usa `EmployeeName`, `Email`, `DepartmentId` e
+`PositionId` como value objects. Eles preservam as regras existentes e não
+normalizam valores; a validação de formato de e-mail continua na interface HTTP.
+
+Há duas opções Docker Compose: `compose.db.yaml` inicia somente PostgreSQL para a aplicação
+executada localmente; `compose.yaml` inicia PostgreSQL e a aplicação em
+containers, com o perfil `prod`. A outbox e o histórico são persistidos no banco
+configurado, mas o H2 padrão é em memória e não sobrevive ao encerramento.
+Flyway aplica a migration inicial no perfil `prod`; veja o
 [ADR 0001](docs/adr/0001-migrations-flyway.md). O [plano incremental](docs/spec.md#10-plano-proposto-de-desenvolvimento-incremental)
 e o [catálogo de skills](docs/agent-kit/skills-catalog.md) descrevem os próximos
 passos; veja o [diário de uso de IA](AI_USAGE.md) para decisões e verificações.
+
+### PostgreSQL em container com aplicação local
+
+```sh
+export POSTGRES_DB="${POSTGRES_DB:-organization}"
+export POSTGRES_USER="${POSTGRES_USER:-organization}"
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-organization_local_only}"
+docker compose -f compose.db.yaml up -d
+export SPRING_PROFILES_ACTIVE=prod
+export DATABASE_URL="jdbc:postgresql://localhost:${POSTGRES_PORT:-5432}/${POSTGRES_DB}"
+export DATABASE_USERNAME="${POSTGRES_USER}"
+export SPRING_DATASOURCE_PASSWORD="${POSTGRES_PASSWORD}"
+mvn spring-boot:run
+```
+
+### PostgreSQL e aplicação em containers
+
+```sh
+docker compose up --build
+```
+
+Ambos os arquivos aceitam `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD` e `POSTGRES_PORT`; o Compose completo também aceita
+`APP_PORT`. Os valores padrão são apenas para desenvolvimento local e não devem
+ser usados em ambientes compartilhados ou de produção. A senha pode ser
+definida no ambiente ou em um arquivo `.env` local, ignorado pelo Git.
+Para a aplicação executada diretamente no host, exporte também as mesmas
+variáveis no shell; o arquivo `.env` é lido pelo Compose, mas não pelo Maven.
+
+Ao iniciar a aplicação com `prod`, Flyway aplica `V1__initial_schema.sql` em
+um schema vazio antes da validação pelo Hibernate. O usuário do banco precisa
+ter permissão de criar e alterar objetos no schema. O Compose aguarda a saúde do
+PostgreSQL, mas não garante por si só que as migrations ou a aplicação iniciem.
+Os dados do PostgreSQL são mantidos no volume `postgres-data`.
+
+**Banco existente:** não há baseline automático nem migração de dados legados.
+Não aponte esta versão para um schema não vazio sem histórico Flyway: a
+inicialização será recusada. Planeje e valide separadamente a transição, com
+backup, antes de alterar dados existentes. A migration inicial e fluxos foram
+testados em PostgreSQL 17 isolado; a transição de dados existentes está fora do
+escopo desta entrega.
 
 Para PostgreSQL, crie o banco e inicie com o perfil `prod`:
 
@@ -31,11 +88,27 @@ export SPRING_DATASOURCE_PASSWORD='<senha>'
 mvn spring-boot:run
 ```
 
-O perfil `prod` ainda usa `ddl-auto=update` e não está pronto para produção real.
-Antes desse uso, implemente migrations controladas e desative a evolução automática
-do esquema.
+O perfil `prod` usa `ddl-auto=validate`: Hibernate não cria nem altera tabelas;
+Flyway gerencia o schema. Ele simula uma configuração mais controlada, mas a
+aplicação não será usada em produção real e não deve ser exposta fora de um
+ambiente controlado. O perfil `local` continua usando H2 em memória com
+`create-drop`, com Flyway desativado.
+
+## Saúde da aplicação
+
+`GET /actuator/health` apresenta apenas o estado geral, por exemplo
+`{"status":"UP"}`. É o único endpoint Actuator exposto por padrão; detalhes dos
+componentes não são exibidos. O endpoint não possui autenticação e deve ser
+protegido antes de expor a aplicação fora de ambiente controlado. O arquivo
+[`actuator.http`](actuator.http) permite consultá-lo.
 
 ## API
+
+Com a aplicação em execução, acesse [Swagger UI](http://localhost:8080/swagger-ui/index.html)
+ou o contrato [OpenAPI em JSON](http://localhost:8080/v3/api-docs)
+([YAML](http://localhost:8080/v3/api-docs.yaml)). Os endpoints de documentação
+e a API não possuem autenticação; use somente em ambiente controlado. O botão
+“Try it out” pode criar ou alterar dados.
 
 Todas as requisições POST usam JSON e retornam `201` com o objeto criado:
 
@@ -87,6 +160,8 @@ validação do cadastro de departamento; os sucessos também criam dados.
 o cenário de sucesso cria dados.
 [`errors.http`](errors.http) exercita respostas de erro sem criar ou excluir dados;
 o cenário `500` consulta o fallback diretamente, sem simular uma falha interna.
+[`openapi.http`](openapi.http) consulta os documentos OpenAPI e a página Swagger
+UI sem alterar dados.
 
 ## Eventos e histórico
 
@@ -103,13 +178,14 @@ interrupção. Falhas são retentadas após 30 segundos, até três tentativas; 
 o evento fica `FAILED`. Uma interrupção após reservar também conta como tentativa.
 Eventos processados e histórico não têm limpeza automática. O processamento não
 usa broker e não garante entrega a consumidores externos. Monitoramento e alertas
-ainda não estão implementados; consulte `outbox_events` e os logs operacionais.
+não estão implementados nem previstos nesta entrega; consulte `outbox_events` e
+os logs operacionais.
 Não há garantia de durabilidade quando se usa o H2 em memória padrão.
 
 Para recuperar um evento `FAILED`, em ambiente autorizado e após investigar a
 causa, confirme o banco e o ID do evento, interrompa os processadores e faça
 backup antes de executar a alteração controlada. O seguinte comando foi testado
-com H2 isolado; sua execução em PostgreSQL ainda precisa ser validada:
+com H2 e PostgreSQL isolados:
 
 ```sql
 UPDATE outbox_events
@@ -257,8 +333,8 @@ O README deve explicar a arquitetura adotada, instruir build, testes e execuçã
 local e via Docker Compose, trazer exemplos de chamadas da API e link para
 Swagger, descrever os eventos assíncronos, indicar o banco padrão (H2 ou
 PostgreSQL), apontar a documentação do kit de skills e incluir link para
-`AI_USAGE.md`. Swagger/OpenAPI e execução por Docker Compose ainda não estão
-implementados neste projeto.
+`AI_USAGE.md`. O Dockerfile, os dois modos de Compose, a primeira migration e
+Swagger/OpenAPI foram adicionados.
 
 ### Diferenciais e entrega
 

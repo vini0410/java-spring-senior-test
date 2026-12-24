@@ -1,0 +1,5 @@
+@baseUrl = http://localhost:8080
+
+### Saúde resumida — 200 quando o serviço está saudável
+GET {{baseUrl}}/actuator/health
+Accept: application/json
