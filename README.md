@@ -16,12 +16,56 @@ colaborador e evento da outbox no mesmo commit. O controller está em
 de eventos e outras partes do desenho alvo ainda precisa evoluir. Veja
 [`project_structure.md`](project_structure.md) e [`docs/spec.md`](docs/spec.md).
 
-Docker Compose, Swagger/OpenAPI e migrations ainda não foram implementados.
-A outbox e o histórico são persistidos no banco configurado, mas o H2 padrão
-é em memória e não sobrevive ao encerramento. Flyway foi escolhido para as migrations futuras; veja o
+Swagger/OpenAPI ainda não foi implementado. Há duas opções
+Docker Compose: `compose.db.yaml` inicia somente PostgreSQL para a aplicação
+executada localmente; `compose.yaml` inicia PostgreSQL e a aplicação em
+containers, com o perfil `prod`. A outbox e o histórico são persistidos no banco
+configurado, mas o H2 padrão é em memória e não sobrevive ao encerramento.
+Flyway aplica a migration inicial no perfil `prod`; veja o
 [ADR 0001](docs/adr/0001-migrations-flyway.md). O [plano incremental](docs/spec.md#10-plano-proposto-de-desenvolvimento-incremental)
 e o [catálogo de skills](docs/agent-kit/skills-catalog.md) descrevem os próximos
 passos; veja o [diário de uso de IA](AI_USAGE.md) para decisões e verificações.
+
+### PostgreSQL em container com aplicação local
+
+```sh
+export POSTGRES_DB="${POSTGRES_DB:-organization}"
+export POSTGRES_USER="${POSTGRES_USER:-organization}"
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-organization_local_only}"
+docker compose -f compose.db.yaml up -d
+export SPRING_PROFILES_ACTIVE=prod
+export DATABASE_URL="jdbc:postgresql://localhost:${POSTGRES_PORT:-5432}/${POSTGRES_DB}"
+export DATABASE_USERNAME="${POSTGRES_USER}"
+export SPRING_DATASOURCE_PASSWORD="${POSTGRES_PASSWORD}"
+mvn spring-boot:run
+```
+
+### PostgreSQL e aplicação em containers
+
+```sh
+docker compose up --build
+```
+
+Ambos os arquivos aceitam `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD` e `POSTGRES_PORT`; o Compose completo também aceita
+`APP_PORT`. Os valores padrão são apenas para desenvolvimento local e não devem
+ser usados em ambientes compartilhados ou de produção. A senha pode ser
+definida no ambiente ou em um arquivo `.env` local, ignorado pelo Git.
+Para a aplicação executada diretamente no host, exporte também as mesmas
+variáveis no shell; o arquivo `.env` é lido pelo Compose, mas não pelo Maven.
+
+Ao iniciar a aplicação com `prod`, Flyway aplica `V1__initial_schema.sql` em
+um schema vazio antes da validação pelo Hibernate. O usuário do banco precisa
+ter permissão de criar e alterar objetos no schema. O Compose aguarda a saúde do
+PostgreSQL, mas não garante por si só que as migrations ou a aplicação iniciem.
+Os dados do PostgreSQL são mantidos no volume `postgres-data`.
+
+**Banco existente:** não há baseline automático nem migração de dados legados.
+Não aponte esta versão para um schema não vazio sem histórico Flyway: a
+inicialização será recusada. Planeje e valide separadamente a transição, com
+backup, antes de alterar dados existentes. A migration inicial e fluxos foram
+testados em PostgreSQL 17 isolado; a transição de dados existentes e operação
+real continuam pendentes.
 
 Para PostgreSQL, crie o banco e inicie com o perfil `prod`:
 
@@ -33,11 +77,9 @@ export SPRING_DATASOURCE_PASSWORD='<senha>'
 mvn spring-boot:run
 ```
 
-O perfil `prod` usa `ddl-auto=validate`: não cria nem atualiza tabelas e exige um
-schema compatível previamente provisionado. Como as migrations ainda não foram
-implementadas, um banco vazio não inicia a aplicação. O perfil não está pronto
-para produção real e ainda não foi validado com PostgreSQL. O perfil `local`
-continua usando H2 em memória com `create-drop`.
+O perfil `prod` usa `ddl-auto=validate`: Hibernate não cria nem altera tabelas;
+Flyway gerencia o schema. O perfil não está pronto para produção real. O perfil
+`local` continua usando H2 em memória com `create-drop`, com Flyway desativado.
 
 ## API
 
@@ -113,7 +155,7 @@ Não há garantia de durabilidade quando se usa o H2 em memória padrão.
 Para recuperar um evento `FAILED`, em ambiente autorizado e após investigar a
 causa, confirme o banco e o ID do evento, interrompa os processadores e faça
 backup antes de executar a alteração controlada. O seguinte comando foi testado
-com H2 isolado; sua execução em PostgreSQL ainda precisa ser validada:
+com H2 e PostgreSQL isolados:
 
 ```sql
 UPDATE outbox_events
@@ -261,8 +303,8 @@ O README deve explicar a arquitetura adotada, instruir build, testes e execuçã
 local e via Docker Compose, trazer exemplos de chamadas da API e link para
 Swagger, descrever os eventos assíncronos, indicar o banco padrão (H2 ou
 PostgreSQL), apontar a documentação do kit de skills e incluir link para
-`AI_USAGE.md`. Swagger/OpenAPI e execução por Docker Compose ainda não estão
-implementados neste projeto.
+`AI_USAGE.md`. O Dockerfile, os dois modos de Compose e a primeira migration
+foram adicionados; Swagger/OpenAPI continua pendente.
 
 ### Diferenciais e entrega
 

@@ -21,6 +21,10 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 ├── AGENTS.md
 ├── AI_USAGE.md
 ├── README.md
+├── Dockerfile
+├── .dockerignore
+├── compose.db.yaml           # PostgreSQL para aplicação executada localmente
+├── compose.yaml              # PostgreSQL e aplicação em containers
 ├── department.http           # requisições manuais de departamentos
 ├── employee.http             # requisições manuais de colaboradores
 ├── errors.http               # requisições manuais de erros HTTP
@@ -62,6 +66,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
     │       ├── application.properties
     │       ├── application-local.properties
     │       ├── application-prod.properties
+    │       ├── db/migration/       # scripts versionados Flyway
     │       └── logback-spring.xml    # saída JSON e proteção de logs de framework
     └── test/java/com/senior/       # domínio, aplicação e integração
 ```
@@ -71,8 +76,17 @@ responsabilidade, com separação dos fluxos principais e infraestrutura de
 eventos ainda a evoluir. O perfil local usa H2 com `create-drop`; o perfil de
 produção configura PostgreSQL e `ddl-auto=validate`. `DELETE`
 inativa o colaborador, e a criação e a inativação gravam eventos na outbox
-transacional para processamento e histórico no banco. Ainda não há migrations;
+transacional para processamento e histórico no banco. Há migration inicial Flyway;
 o H2 em memória padrão não mantém histórico após o encerramento.
+
+O `Dockerfile` constrói o JAR com Java 17 e o executa em uma imagem JRE como
+usuário não-root. `compose.db.yaml` oferece PostgreSQL para executar a aplicação
+localmente; `compose.yaml` conecta os containers da aplicação e do banco. A
+aplicação no Compose completo usa o perfil `prod`. Os Compose têm credenciais
+padrão somente para desenvolvimento local e armazenam os dados em volume
+nomeado. No perfil `prod`, Flyway aplica a migration inicial em banco vazio antes
+de Hibernate validar o schema. Banco existente sem histórico Flyway exige plano
+de transição; não há baseline automático.
 
 ## 3. Estrutura alvo do código
 
@@ -124,9 +138,10 @@ inativação. O controller retorna DTOs, sem expor entidades JPA. O caminho Java
 `rest/v1` organiza o código e não altera as rotas HTTP existentes.
 
 Destino das migrations: `src/main/resources/db/migration/`. PostgreSQL é alvo
-para persistência durável; H2 pode permanecer para inicialização local. Flyway foi
-escolhido no [ADR 0001](docs/adr/0001-migrations-flyway.md), mas ainda não foi
-implementado.
+para persistência durável; H2 permanece para inicialização local. Flyway foi
+escolhido no [ADR 0001](docs/adr/0001-migrations-flyway.md), e sua migration
+inicial foi testada em PostgreSQL isolado; a transição de banco existente
+permanece pendente.
 
 ## 4. Domínio e API requeridos
 

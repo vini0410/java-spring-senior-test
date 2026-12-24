@@ -106,12 +106,21 @@ permanecem pendentes.
   alcançar a V1, executar o perfil `prod` contra PostgreSQL local isolado, com
   dados sintéticos e configuração local, para verificar migrations e fluxos.
   Não conectar essa validação a produção ou a serviços externos.
-- Usar Flyway com scripts versionados em `src/main/resources/db/migration`, como
-  decidido no [ADR 0001](adr/0001-migrations-flyway.md); implementação pendente.
-- O perfil `prod` usa `ddl-auto=validate`, sem criar nem atualizar o schema.
-  Migrations controladas ainda precisam ser implementadas; banco vazio não inicia.
-- Fornecer Dockerfile e Docker Compose com PostgreSQL; documentar execução local
-  com e sem containers.
+- Flyway aplica a migration inicial versionada em
+  `src/main/resources/db/migration`, como decidido no
+  [ADR 0001](adr/0001-migrations-flyway.md). O perfil `prod` usa
+  `ddl-auto=validate`, sem criação ou atualização de schema pelo Hibernate.
+  O perfil `local` mantém H2 com `create-drop` e Flyway desativado.
+- A migration inicial destina-se a schema vazio; não há baseline automático ou
+  procedimento aprovado para transição de banco existente. A migration inicial
+  e testes dos fluxos existentes passaram em PostgreSQL isolado.
+- Fornecer Dockerfile e dois modos Docker Compose com PostgreSQL: banco isolado
+  para aplicação local e banco com aplicação em containers. Implementados,
+  com sintaxe Compose validada por `docker compose config`; build e execução
+  Docker não foram validados neste ambiente.
+- Os arquivos Compose usam valores padrão locais para conveniência; não são
+  credenciais para ambientes compartilhados. Em `prod`, Flyway aplica a
+  migration antes de Hibernate validar o schema.
 - Documentar Swagger/OpenAPI, configuração segura de segredos e observabilidade.
 - O logger atual registra entrada e saída de controllers e serviços/casos de uso
   Spring em eventos JSON separados, com mascaramento por nome de campos
@@ -152,8 +161,8 @@ restritas. Usar valores sintéticos em exemplos e evidências.
    departamento? A busca atual considera apenas colaboradores ativos.
 2. Qual política de unicidade e normalização de e-mail será adotada? O banco
    atual mantém a restrição de unicidade também para colaboradores inativos.
-3. Como monitorar falhas e alertar operadores da outbox? Concorrência e
-   recuperação foram testadas em H2, mas não em PostgreSQL.
+3. Como monitorar falhas e alertar operadores da outbox? A suíte foi executada
+   em H2 e PostgreSQL isolado; a operação real permanece pendente.
 4. Quais mecanismos de autenticação/autorização e identidade do ator serão
    adotados? A ferramenta de migration escolhida é Flyway; os detalhes
    operacionais permanecem pendentes.
@@ -175,7 +184,8 @@ desenho alvo ainda precisam evoluir.
 `DELETE` inativa colaboradores e é idempotente; consultas filtram ativos.
 Criação e inativação gravam eventos em outbox na mesma transação; o consumidor
 local registra histórico com deduplicação por ID. O perfil de produção valida
-o schema sem alterá-lo; não há migrations nem validação PostgreSQL.
+o schema sem alterá-lo; a primeira migration e fluxos foram validados em
+PostgreSQL isolado. Transição de banco existente e operação real são pendentes.
 
 ## 10. Plano proposto de desenvolvimento incremental
 
@@ -188,7 +198,7 @@ produzir um fluxo executável.
 
 1. **Preparação:** confirmar escopo e decisões que bloqueiam o primeiro fluxo,
    registrar apenas decisões aprovadas em ADR e estabelecer o baseline dos testes
-   e da inicialização. Planejar migrations Flyway para o schema em produção.
+   e da inicialização. Foi escolhida a estratégia Flyway para o schema.
 2. **Primeiro fluxo — proposta: cadastro de departamento:** modelar apenas os
    invariantes confirmados, criar caso de uso e portas, persistência e adaptação
    HTTP de `POST /departments`, sem mudar seu contrato inadvertidamente. Exercer
@@ -200,8 +210,8 @@ produzir um fluxo executável.
    inativação e filtros de ativos usam domínio, casos de uso e portas. A unidade
    de trabalho assegura a mesma transação para a mudança e o evento.
 5. **Eventos e auditoria:** outbox local, consumo, histórico e reentrega
-   idempotente foram implementados e testados em H2; operação, observabilidade e
-   validação PostgreSQL permanecem pendentes.
+   idempotente foram implementados e testados em H2 e PostgreSQL isolados;
+   operação real e observabilidade permanecem pendentes.
 6. **Integração e operação:** validar todos os fluxos juntos, migrations em banco
    real de teste, Docker Compose, OpenAPI, observabilidade e segurança conforme
    decisões aprovadas. Executar regressão ponta a ponta e revisão humana antes
@@ -236,7 +246,7 @@ antes de serem tratadas como garantias.
 **Objetivo:** percorrer um fluxo vertical executável de `POST /departments`,
 da validação HTTP ao armazenamento e resposta, antes de aplicar o mesmo processo
 aos demais contextos. O recorte foi implementado e aguarda revisão humana; o
-plano não aprova decisões em aberto nem implementa migrations.
+plano não aprova decisões em aberto; migrations foram implementadas posteriormente.
 
 ### Contrato do baseline a preservar
 
@@ -261,10 +271,9 @@ plano não aprova decisões em aberto nem implementa migrations.
 4. **Adaptadores:** implementar persistência JPA e mapeamentos entre o modelo e
    a entidade de banco; adaptar o controller para usar o caso de uso e retornar
    DTOs. Preservar chamadas de colaboradores que dependem de departamento.
-5. **Schema:** implementar migrations Flyway futuramente conforme o ADR 0001.
-   Planejar tanto o banco novo quanto a transição de dados existentes após
-   remover `ddl-auto=update`. Testes locais com H2 podem avançar independentemente, mas
-   não comprovam a migração de PostgreSQL.
+5. **Schema:** a migration Flyway inicial foi adicionada conforme o ADR 0001.
+   A criação em banco vazio foi testada em H2 e PostgreSQL isolados. Planejar
+   separadamente a transição de dados existentes após remover `ddl-auto=update`.
 6. **Documentação e revisão:** atualizar contratos e instruções impactados,
    executar a revisão de documentação e registrar evidências no diário. Separar
    o que funciona do que ainda depende de decisão ou infraestrutura.
@@ -279,11 +288,11 @@ plano não aprova decisões em aberto nem implementa migrations.
   ausência, espaços em branco e limites de 255/256 caracteres; `400` sem
   gravação para entrada inválida. Exercitar JPA e garantir que os fluxos
   existentes de colaborador e cargo permaneçam funcionando.
-- **Banco e operação:** usar H2 nesta etapa; depois de implementado Flyway,
-  verificar as migrations aplicáveis ao ambiente H2. Executar `mvn verify`,
+- **Banco e operação:** usar H2 nesta etapa; verificar as migrations aplicáveis
+  ao ambiente H2. Executar `mvn verify`,
   iniciar a aplicação localmente, verificar readiness e exercitar o endpoint.
-  Registrar testes indisponíveis e seus motivos. A validação PostgreSQL fica
-  para a V1 e não é comprovada pelo H2.
+  Registrar testes indisponíveis e seus motivos. A verificação em PostgreSQL
+  isolado complementa H2, mas não substitui a validação operacional da V1.
 - **Conclusão:** o fluxo só passa para revisão quando código, testes e
   documentação estiverem coerentes, sem alterar decisões pendentes. Não fazer
   merge nem novos commits sem autorização expressa.
