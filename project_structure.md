@@ -53,7 +53,10 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
     │   │   │   ├── events/outbox/    # outbox e processamento local
     │   │   │   ├── logging/          # eventos JSON e filtro de erros HTTP
     │   │   │   ├── web/              # respostas padronizadas de erro
-    │   │   │   └── persistence/jpa/  # entidades e repositórios JPA
+    │   │   │   └── persistence/jpa/
+    │   │   │       ├── entities/     # entidades JPA
+    │   │   │       ├── repositories/ # contratos Spring Data
+    │   │   │       └── stores/       # adaptadores das portas da aplicação
     │   │   └── interfaces/rest/v1/OrganizationController.java
     │   └── resources/
     │       ├── application.properties
@@ -109,8 +112,11 @@ src/main/java/com/senior/
 - `interfaces`: controllers, DTOs, validação de transporte e mapeamento HTTP.
 - Entidades JPA não são contratos públicos da API.
 
-No estado atual, as entidades anotadas com JPA e seus repositórios estão em
-`infrastructure/persistence/jpa`, não no domínio. Os fluxos de departamento,
+No estado atual, as entidades anotadas com JPA estão em
+`infrastructure/persistence/jpa/entities` e os repositórios Spring Data em
+`infrastructure/persistence/jpa/repositories`, não no domínio. Os `stores` em
+`infrastructure/persistence/jpa/stores` implementam as portas da aplicação
+usando esses repositórios; suas transações permanecem nos adaptadores. Os fluxos de departamento,
 cargo e colaborador usam casos de uso e portas independentes de frameworks,
 implementadas por adaptadores JPA. Para colaboradores, a unidade de trabalho
 mantém atualização e outbox na mesma transação e bloqueia a linha durante a

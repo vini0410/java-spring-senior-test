@@ -97,7 +97,9 @@ permanecem pendentes.
 
 ## 5. Persistência e operação
 
-- JPA implementa os adaptadores de persistência.
+- JPA implementa os adaptadores de persistência: `persistence/jpa/entities`
+  contém entidades, `repositories` contém contratos Spring Data e `stores`
+  implementa as portas da aplicação.
 - PostgreSQL é a opção alvo para uso persistente; H2 pode ser usado para
   desenvolvimento local.
 - Durante a evolução dos fluxos, executar os testes de persistência com H2. Ao

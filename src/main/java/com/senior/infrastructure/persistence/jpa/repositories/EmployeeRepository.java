@@ -1,8 +1,9 @@
-package com.senior.infrastructure.persistence.jpa;
+package com.senior.infrastructure.persistence.jpa.repositories;
 
 import java.util.List;
 import java.util.Optional;
 import com.senior.domain.employee.EmployeeStatus;
+import com.senior.infrastructure.persistence.jpa.entities.Employee;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;

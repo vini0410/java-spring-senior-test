@@ -1,4 +1,4 @@
-package com.senior.infrastructure.persistence.jpa;
+package com.senior.infrastructure.persistence.jpa.entities;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
