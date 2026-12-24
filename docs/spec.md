@@ -1,8 +1,12 @@
 # Especificação — Serviço de Estrutura Organizacional
 
-**Status:** rascunho; o escopo e os pontos de validação estão na seção 8 e as
-decisões confirmadas estão registradas em `docs/adr/`.
+**Status:** documento vigente, definido pela pessoa responsável em 2026-12-24.
 **Data:** 2026-12-23
+
+O escopo e os pontos de validação estão na seção 8; decisões confirmadas estão
+em `docs/adr/`. O status do documento não aprova propostas ou decisões em aberto,
+nem implica que todo o desenho alvo tenha sido implementado. As seções históricas
+e os planos identificados como propostas mantêm esses contextos.
 
 ## 1. Organização arquitetural proposta
 
@@ -174,8 +178,10 @@ Alertas e DLQ não estão implementados.
   análise estática são melhorias possíveis, não critérios definidos para esta
   entrega. O [catálogo do kit](agent-kit/skills-catalog.md) diferencia os
   guardrails existentes de propostas para evolução de contratos.
-- Manter uma verificação de skills com mudanças de exemplo e critérios
-  verificáveis, além dos testes do produto.
+- Usar as skills aplicáveis localmente após alterações e avaliar cenários
+  pertinentes quando as skills ou seus padrões mudarem, sem executá-las no CI.
+  Essa verificação complementa os testes do produto; os limites da evidência
+  existente estão no [catálogo do kit](agent-kit/skills-catalog.md).
 
 ## 7. Privacidade e permissões de agentes
 

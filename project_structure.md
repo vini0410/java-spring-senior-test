@@ -1,6 +1,6 @@
 # Estrutura e regras do projeto
 
-**Atualizado:** 2026-12-23
+**Atualizado:** 2026-12-24
 **Uso:** ponto de entrada para pessoas e agentes que retomem o trabalho.
 
 ## 1. Objetivo do serviço
@@ -39,7 +39,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 │   ├── adr/                  # decisões arquiteturais confirmadas
 │   ├── ai-sessions/          # evidências sanitizadas de sessões
 │   ├── architecture.md      # diagrama do estado implementado
-│   ├── prd.md                # rascunho inicial
+│   ├── prd.md                # requisitos e escopo de produto vigentes
 │   └── spec.md               # desenho alvo e pendências
 └── src/
     ├── main/
@@ -250,10 +250,11 @@ Para cada skill, documentar no `SKILL.md`:
 
 Manter em `docs/agent-kit/skills-catalog.md` um catálogo com skills existentes,
 skills consideradas e não criadas e o motivo. Alterações de skill devem ser
-revisadas e avaliadas com cenários reproduzíveis. Usar skills em mudanças reais
-e registrar versões, falhas e correções em `AI_USAGE.md`; não alegar uso ou
-eficácia antes de haver evidência. Para preservar a história, versionar cada
-alteração em Git e não reescrever commits existentes.
+revisadas e avaliadas localmente com cenários reproduzíveis, não no CI. Usar as
+skills aplicáveis após mudanças reais e registrar versões, falhas e correções
+em `AI_USAGE.md`; não alegar uso ou eficácia antes de haver evidência. Para
+preservar a história, versionar cada alteração em Git e não reescrever commits
+existentes.
 
 ## 7. Dados, permissões e limites para agentes
 
@@ -291,9 +292,11 @@ daquela decisão.
 
 Antes de trabalhar, confirme branch, diretório e `git status`. Preserve alterações
 locais existentes e limite o escopo do commit aos arquivos da tarefa. Leia
-`docs/prd.md`, `docs/spec.md` e `AI_USAGE.md`. Os documentos atuais são rascunhos;
-`docs/adr/` registra a escolha de Flyway. O catálogo e os cenários das skills
-estão em `docs/agent-kit/`; `docs/ai-sessions/` contém evidência sanitizada.
+`docs/prd.md`, `docs/spec.md` e `AI_USAGE.md`. PRD e spec são documentos
+vigentes; propostas e decisões em aberto continuam identificadas como tais.
+`docs/adr/` registra decisões aprovadas, incluindo Flyway. O catálogo e os
+cenários das skills estão em `docs/agent-kit/`; `docs/ai-sessions/` contém
+evidência sanitizada.
 
 Não caracterizar o serviço por contextos externos ao produto. A aplicação
 simula uma configuração `prod` local, mas não será usada em produção real.

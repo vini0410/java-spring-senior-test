@@ -42,6 +42,37 @@ cega. A avaliação anterior foi parcial e preparada pelo próprio agente; não
 é uma medição independente. Novas métricas ou critérios ainda não foram
 definidos.
 
+### Avaliação local após alterações
+
+A pessoa responsável decidiu que as skills aplicáveis devem ser usadas
+localmente após alterações, sem executá-las no CI. Quando a mudança afetar uma
+skill ou os padrões que ela verifica, reexecute localmente os cenários de
+avaliação pertinentes. Escolha o escopo conforme a alteração; não é necessário
+executar toda a suíte a cada microalteração. A avaliação é manual e os cenários
+existentes e o ensaio parcial mantêm os limites descritos abaixo.
+
+1. Preparar cenários sintéticos em cópias descartáveis, cobrindo, por exemplo,
+   alterações staged e unstaged, contrato HTTP divergente, referências removidas,
+   regra alterada, roteiro `.http` e bloqueio de banco inseguro. Incluir também
+   casos sem divergência para observar falsos positivos.
+2. Executar cada skill com instruções de tarefa e gabarito fora do ambiente
+   acessível ao agente. Uma pessoa revisora, ou avaliador separado que não
+   preparou nem executou o cenário, compara o relatório e os artefatos com
+   critérios previamente definidos. Cenários públicos conhecidos não são
+   avaliação cega; um ensaio só pode ser descrito assim se sua preparação
+   realmente o permitir.
+3. Registrar data, versão do código e das skills, cenário, ambiente, ferramenta
+   e modelo quando conhecidos, resultado observado, divergências, falsos
+   positivos, falhas de segurança e limitações. Revisar e sanitizar as evidências
+   antes de salvá-las; nunca usar dados reais ou credenciais.
+4. Repetir os mesmos cenários em momentos distintos e após alterações relevantes
+   das skills, comparando resultados e registrando mudanças no conjunto ou no
+   ambiente. Uma execução isolada não comprova desempenho ao longo do tempo.
+   Resultados parciais, indisponíveis ou não avaliados devem permanecer explícitos.
+
+Não há agendamento nem limiar automático. A repetição local após alterações
+permitirá comparar resultados, mas ainda não comprova qualidade ao longo do tempo.
+
 ### Skills consideradas e não criadas
 
 As alternativas estão na tabela inicial. Os motivos registram a avaliação feita
@@ -130,8 +161,8 @@ foi encontrada falha e ajuste equivalentes para `revisao-documentacao`; a
 suficiência do registro exigido para a primeira versão de cada skill e do
 exemplo de prompt falho permanece para avaliação humana, sem inventar evidências.
 Os cenários de avaliação existem, mas apenas uma parte foi exercitada em ensaio
-não independente; avaliação periódica é uma possibilidade, não prova de eficácia
-ao longo do tempo.
+não independente; a rotina local após alterações ainda não comprova eficácia ao
+longo do tempo.
 
 ## Guardrails para contratos
 
@@ -173,5 +204,3 @@ Possíveis salvaguardas adicionais, **ainda não implementadas**:
   migrations já aplicadas, conforme a estratégia de evolução que for aprovada.
 - Verificar automaticamente dependências entre camadas, especialmente domínio
   sem frameworks, e definir proteção de branch/checks obrigatórios se desejado.
-- Reexecutar periodicamente os cenários das skills, registrando versões,
-  resultados e casos não cobertos; usar revisão independente quando viável.

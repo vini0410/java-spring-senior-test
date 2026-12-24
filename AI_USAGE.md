@@ -956,3 +956,65 @@ um prompt falho. Esse requisito do diário continua pendente.
   usam mocks e não foram executados pelo REST Client. As skills
   `testes-endpoints` e `revisao-documentacao` foram aplicadas; não substituem
   revisão humana. Nenhum commit foi criado para esta etapa.
+
+## 49. Conferência do enunciado — 2026-12-24
+
+- Após autorização, a etapa anterior foi commitada como `19f18bb`. A pessoa
+  responsável solicitou uma conferência do enunciado; o agente comparou seus
+  itens com código, testes, documentação, histórico e o CI, sem subagente e
+  sem alterar a aplicação. A skill `revisao-documentacao` foi aplicada ao
+  registro; a análise não substitui a avaliação humana.
+- Campos das três entidades, seis operações, eventos Kafka, logs, histórico,
+  JPA e migration foram localizados. As rotas existem somente sob `/api/v1`,
+  decisão revisada pela pessoa responsável no ADR 0004; o enunciado lista os
+  caminhos sem prefixo e sua aceitação permanece sujeita ao avaliador.
+- Há invariantes e value objects no domínio, uma operação de inativação em
+  `Employee`, portas e separação de camadas; não foram encontrados serviços
+  próprios no pacote de domínio. O enunciado menciona serviços de domínio e
+  agregados: sua aderência arquitetural merece revisão, sem presumir que criar
+  classes artificiais resolva uma necessidade de negócio.
+- O `compose.yaml` fornece PostgreSQL e é descoberto pelo Docker Compose, mas
+  o nome literal `docker-compose.yml` do enunciado não existe. O README mostra
+  build via Compose e execução/testes Maven, mas não detalha `mvn package` ou
+  `docker build`/`docker run` isolados. A aplicação no host foi validada com
+  Kafka em container; o fluxo completo sem nenhum container não foi comprovado.
+- PRD, spec, ADRs, README, skills, salvaguardas e evidências estão presentes.
+  Ainda não há evidência comprovada de prompt falho reescrito ou de falha e
+  ajuste da primeira versão de `revisao-documentacao`; o ensaio das skills é
+  parcial. O diário informa que tempo, proporção de código e custo não foram
+  mensurados, em vez de fornecer estimativas não fundamentadas.
+- O relatório do CI para `26357ad` registra domínio com 50/50 linhas e 39/46
+  branches e aplicação com 37/37 linhas e 2/2 branches. A etapa anterior
+  registrou 85 testes passando localmente em `19f18bb`; não foram reexecutados
+  nesta conferência. O PR 6 ainda apontava para `26357ad`, portanto o commit
+  posterior não estava validado no GitHub. O repositório foi confirmado
+  público; envio do link e revisão de entrega permanecem humanos.
+
+## 50. Status documental e proposta de avaliação de skills — 2026-12-24
+
+- A pessoa responsável pediu que PRD, spec e documentos relacionados deixassem
+  de ser rascunhos. O agente marcou PRD e spec como documentos vigentes e
+  atualizou as referências no README e em `project_structure.md`. Os ADRs já
+  tinham status de decisões aceitas; propostas, histórico, escopo excluído e
+  decisões ainda abertas preservam sua identificação.
+- A pedido da pessoa responsável, o agente também descreveu no catálogo uma
+  proposta de avaliação periódica com cenários sintéticos, avaliação separada,
+  registro sanitizado e comparação entre execuções. Frequência, critérios e
+  automação permanecem por decidir. Nenhuma avaliação periódica foi executada
+  ou comprovada nesta etapa.
+- A skill `revisao-documentacao` foi aplicada à alteração documental. Não foram
+  alterados código, contratos, índice ou histórico; não houve subagente, commit
+  ou merge. Como a alteração é documental, a suíte de testes não foi executada.
+
+## 51. Decisão sobre avaliação local das skills — 2026-12-24
+
+- A pessoa responsável aprovou a ideia de avaliação e definiu que as skills
+  aplicáveis sejam executadas localmente após alterações, não no CI. Quando uma
+  skill ou seus padrões mudarem, devem ser avaliados localmente os cenários
+  pertinentes; a seleção acompanha o escopo, sem repetir toda a suíte a cada
+  microalteração.
+- O agente atualizou catálogo, spec e estrutura para registrar a decisão. A
+  verificação das skills ainda não tem rotina comprovada ao longo do tempo, e
+  uma avaliação independente continua desejável quando viável.
+- A skill `revisao-documentacao` foi aplicada às mudanças documentais; a suíte
+  de testes da aplicação não foi reexecutada nesta etapa.

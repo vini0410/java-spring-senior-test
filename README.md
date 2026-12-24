@@ -280,6 +280,8 @@ não uma afirmação de que todos já estão implementados. O estado atual e as
 decisões pendentes estão descritos nas seções anteriores, em
 [`project_structure.md`](project_structure.md), no
 [`PRD`](docs/prd.md) e na [`especificação`](docs/spec.md).
+PRD e especificação são documentos vigentes; isso não aprova propostas
+identificadas como tais nem comprova que todo o desenho alvo foi implementado.
 
 ### Objetivo e engenharia com agentes
 

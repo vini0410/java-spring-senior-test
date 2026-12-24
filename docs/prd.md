@@ -1,7 +1,10 @@
 # PRD — Serviço de Estrutura Organizacional
 
-**Status:** rascunho inicial
+**Status:** documento vigente, definido pela pessoa responsável em 2026-12-24.
 **Data:** 2026-12-23
+
+O status do documento não transforma itens fora de escopo ou decisões em aberto
+em requisitos aprovados. Alterações futuras devem preservar essa distinção.
 
 ## 1. Contexto e objetivo
 
@@ -71,7 +74,7 @@ sujeita à avaliação da entrega.
 - Minimização e proteção de dados pessoais em logs, exemplos, documentação e
   contexto fornecido a agentes.
 
-## 5. Critérios de aceite iniciais
+## 5. Critérios de aceite
 
 - Requisições inválidas são rejeitadas com resposta apropriada e não alteram
   dados.
