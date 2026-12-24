@@ -911,3 +911,48 @@ um prompt falho. Esse requisito do diário continua pendente.
   foi repetida.
 - O agente trabalhou diretamente, sem subagente, e aplicou `testes-endpoints`
   e `revisao-documentacao`. As skills não substituem revisão humana.
+
+## 48. Evidências das skills e testes de baixa cobertura — 2026-12-24
+
+- A pessoa responsável informou ter revisado a escolha do caminho base
+  `/api/v1`. O agente confrontou os itens do kit no enunciado com o catálogo,
+  o diário e as evidências disponíveis. Os tópicos solicitados estão
+  documentados, mas a falha seguida de ajuste da primeira versão de
+  `revisao-documentacao` não foi comprovada; a lacuna e ajuste de
+  `testes-endpoints` não comprovam execução falha. A suficiência dessas
+  evidências e do prompt falho permanece para revisão humana.
+- O [CI do PR 6](https://github.com/vini0410/java-spring-senior-test/actions/runs/51603788384)
+  passou para `26357ad`. O relatório JaCoCo dessa execução, em Java 17, foi
+  usado como referência para selecionar oito classes com linhas ou branches
+  pouco exercitados. Uma busca assistida ajudou a localizar fontes e testes.
+- Foram adicionados testes de rejeição de eventos incompletos e inválidos sem
+  gravar histórico, preservação da interrupção no publicador, referências
+  obrigatórias de colaborador, fallback HTTP, resposta comprometida,
+  sanitização de erro e logs sem rota. Nenhuma regra da aplicação foi alterada.
+  Os 21 testes das cinco classes selecionadas passaram em cópia descartável.
+- Para comparar cobertura consolidada, uma única execução foi feita na cópia:
+  `mvn -B --no-transfer-progress '-Dspring.datasource.url=jdbc:h2:mem:coverage_review;DB_CLOSE_DELAY=-1' -Dspring.profiles.active=local verify`.
+  Foram usados Java 21, H2 em memória e PostgreSQL/Kafka descartáveis via
+  Testcontainers, com socket Podman próprio, `TESTCONTAINERS_RYUK_DISABLED=true`
+  e `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1`: 85 testes, sem falhas ou
+  ignorados. A cobertura de linhas foi de 475/500 no CI para 481/500
+  localmente; branches, de 173/219 para 196/219. Os ambientes usam versões
+  Java distintas, e cobertura não demonstra correção ou qualidade por si só.
+  O CI anterior não inclui os novos testes.
+
+| Classe | Linhas CI → local | Branches CI → local |
+| --- | --- | --- |
+| `ApiExceptionHandler` | 10/11 → 11/11 | 3/6 → 4/6 |
+| `FallbackErrorController` | 5/5 → 5/5 | 3/6 → 6/6 |
+| `KafkaEmployeeEventConsumer` | 14/14 → 14/14 | 1/2 → 2/2 |
+| `EmployeeEventMessage` | 10/11 → 11/11 | 13/22 → 22/22 |
+| `Employee` de domínio | 7/7 → 7/7 | 9/14 → 14/14 |
+| `ApiErrors` | 24/30 → 25/30 | 17/25 → 20/25 |
+| `HttpErrorLoggingFilter` | 8/8 → 8/8 | 3/4 → 4/4 |
+| `KafkaEmployeeEventPublisher` | 11/14 → 14/14 | não se aplica |
+
+- Os containers criados pelo Testcontainers foram removidos; serviços e
+  containers preexistentes foram preservados. Os testes de contexto servlet
+  usam mocks e não foram executados pelo REST Client. As skills
+  `testes-endpoints` e `revisao-documentacao` foram aplicadas; não substituem
+  revisão humana. Nenhum commit foi criado para esta etapa.

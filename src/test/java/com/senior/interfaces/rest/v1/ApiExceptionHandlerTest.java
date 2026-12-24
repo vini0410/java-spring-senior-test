@@ -2,6 +2,7 @@ package com.senior.interfaces.rest.v1;
 
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -24,10 +25,16 @@ import com.senior.infrastructure.web.ApiExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.server.ResponseStatusException;
 
 class ApiExceptionHandlerTest {
     private final CreateDepartment department = mock(CreateDepartment.class);
@@ -99,6 +106,32 @@ class ApiExceptionHandlerTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.message").value("Muitas requisições."))
                 .andExpect(content().string(not(containsString("synthetic-secret"))));
+    }
+
+    @Test
+    void preservesErrorResponseStatusWithoutExposingReason() throws Exception {
+        when(department.create(anyString(), anyString()))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY, "synthetic-secret"));
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"RH\",\"costCenterCode\":\"100\"}"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.message").value("Erro de comunicação com serviço externo."))
+                .andExpect(content().string(not(containsString("synthetic-secret"))));
+    }
+
+    @Test
+    void doesNotReplaceAnAlreadyCommittedResponse() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.flushBuffer();
+        ServletWebRequest request = new ServletWebRequest(new MockHttpServletRequest(), response);
+        assertThat(new ExposedHandler().handle(request)).isNull();
+    }
+
+    private static class ExposedHandler extends ApiExceptionHandler {
+        ResponseEntity<Object> handle(ServletWebRequest request) {
+            return handleExceptionInternal(new IllegalArgumentException(), null, HttpHeaders.EMPTY,
+                    HttpStatus.BAD_REQUEST, request);
+        }
     }
 
     @ResponseStatus(value = HttpStatus.TOO_MANY_REQUESTS, reason = "synthetic-secret")

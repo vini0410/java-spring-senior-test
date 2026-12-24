@@ -166,7 +166,9 @@ Alertas e DLQ não estão implementados.
   para o formato de objetos deste repositório. A
   [execução do CI no PR 4](https://github.com/vini0410/java-spring-senior-test/actions/runs/51585002560)
   passou com Java 17 e confirmou os testes PostgreSQL da versão anterior ao
-  Kafka. A execução do workflow atualizado no GitHub ainda não foi verificada.
+  Kafka. O [CI do PR 6](https://github.com/vini0410/java-spring-senior-test/actions/runs/51603788384)
+  passou para o commit `26357ad`, incluindo a exigência dos testes PostgreSQL
+  e Kafka; alterações posteriores exigem nova validação.
 - Testes de API para validação de entrada, respostas e cenários de erro.
 - Limiares automáticos de cobertura, regras de dependência entre camadas e
   análise estática são melhorias possíveis, não critérios definidos para esta
@@ -199,8 +201,8 @@ registro factual de uma instrução ou prompt falho e sua reescrita. A pessoa
 responsável aprovou a publicação Kafka, uma das tecnologias citadas nos
 requisitos; a revisão final cabe ao avaliador.
 A execução do CI é uma verificação de diferencial, não uma exigência de
-produção. O Compose atualizado foi validado localmente; o CI atualizado ainda
-precisa ser executado no GitHub.
+produção. O Compose atualizado foi validado localmente; o CI atualizado passou
+no PR 6 para o commit identificado na seção 6.
 
 ### Retomar após a organização dos PRs
 

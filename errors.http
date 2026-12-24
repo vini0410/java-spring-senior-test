@@ -1,6 +1,7 @@
 # Testes manuais de respostas de erro em ambiente local isolado.
 # Nao aponte para producao. Estes blocos nao criam nem excluem dados.
 # Os corpos de erro devem conter status, error e message.
+# Limites do contexto servlet e resposta ja comprometida usam testes automatizados.
 
 @baseUrl = http://localhost:8080
 

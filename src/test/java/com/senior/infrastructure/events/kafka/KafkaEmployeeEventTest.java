@@ -16,10 +16,14 @@ import com.senior.domain.employee.EmployeeStatus;
 import com.senior.domain.employee.EmployeeStatusChangedEvent;
 import com.senior.infrastructure.events.consumer.EmployeeEventListener;
 import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
 
 class KafkaEmployeeEventTest {
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
@@ -81,5 +85,55 @@ class KafkaEmployeeEventTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Invalid employee event");
         verify(history, never()).consume(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void rejectsMissingFieldsAndInvalidStatusTransitionsWithoutWritingHistory() throws Exception {
+        EmployeeEventListener history = mock(EmployeeEventListener.class);
+        KafkaEmployeeEventConsumer consumer = new KafkaEmployeeEventConsumer(json, history);
+        UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        Instant time = Instant.parse("2026-01-01T00:00:00Z");
+        EmployeeEvent.Type created = EmployeeEvent.Type.EMPLOYEE_CREATED;
+        EmployeeEvent.Type changed = EmployeeEvent.Type.EMPLOYEE_STATUS_CHANGED;
+        EmployeeStatus active = EmployeeStatus.ACTIVE;
+        EmployeeStatus inactive = EmployeeStatus.INACTIVE;
+        List<EmployeeEventMessage> invalid = List.of(
+                new EmployeeEventMessage(1, null, created, 1L, time, null, active),
+                new EmployeeEventMessage(1, id, null, 1L, time, null, active),
+                new EmployeeEventMessage(1, id, created, null, time, null, active),
+                new EmployeeEventMessage(1, id, created, 0L, time, null, active),
+                new EmployeeEventMessage(1, id, created, 1L, null, null, active),
+                new EmployeeEventMessage(1, id, created, 1L, time, null, null),
+                new EmployeeEventMessage(1, id, created, 1L, time, active, active),
+                new EmployeeEventMessage(1, id, created, 1L, time, null, inactive),
+                new EmployeeEventMessage(1, id, changed, 1L, time, null, inactive));
+
+        assertThatThrownBy(() -> consumer.receive("null"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Invalid employee event");
+        for (EmployeeEventMessage message : invalid) {
+            String payload = json.writeValueAsString(message);
+            assertThatThrownBy(() -> consumer.receive(payload))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessage("Invalid employee event");
+        }
+        verify(history, never()).consume(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void restoresInterruptWhenPublicationIsInterrupted() throws Exception {
+        KafkaTemplate<String, String> kafka = mock(KafkaTemplate.class);
+        CompletableFuture<SendResult<String, String>> result = mock(CompletableFuture.class);
+        when(kafka.send(anyString(), anyString(), anyString())).thenReturn(result);
+        when(result.get(20, TimeUnit.SECONDS)).thenThrow(new InterruptedException());
+        EmployeeEvent event = new EmployeeCreatedEvent(42L, Instant.parse("2026-01-01T00:00:00Z"));
+
+        try {
+            assertThatThrownBy(() -> new KafkaEmployeeEventPublisher(kafka, json, "events").publish(event))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Employee event publication interrupted");
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
     }
 }

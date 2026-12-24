@@ -9,7 +9,8 @@ O enunciado lista caminhos como `/employees` e considera versionamento um
 diferencial, sem esclarecer explicitamente o uso de um caminho base. A pessoa
 responsável interpretou que a base é indiferente e escolheu expor as rotas de
 negócio apenas sob `/api/v1`, por exemplo `GET /api/v1/employees`. Essa
-interpretação permanece sujeita à avaliação da entrega.
+escolha foi revisada pela pessoa responsável em 2026-12-24; a interpretação
+permanece sujeita à avaliação da entrega.
 
 A escolha inicial preservava os caminhos anteriores como aliases; antes de
 commitar o versionamento, a pessoa responsável decidiu removê-los. As rotas

@@ -89,6 +89,7 @@ também as permissões efetivas do ambiente.
 | `6397bab` e `bc0af99` | O Git preserva a inclusão das duas skills, seu catálogo e cenários. | O primeiro snapshot commitado da skill de endpoints já contém o ajuste de `.http`; o commit sozinho não mostra a versão anterior. |
 | [Extrato sanitizado da sessão](../ai-sessions/2026-12-23-skills-extrato.jsonl) | Seleção de eventos reais: criação e revisão manual de documentação; criação da skill de endpoints, trechos das instruções antes e depois e pedido de ampliação. | Não é uma sessão integral; a primeira versão de endpoints não foi formalmente executada para provar uma falha de runtime. |
 | `AI_USAGE.md` seções 12, 16–19, 29–30; commits `99f8175` e `99981e1` | O diário registra uso em revisão de migrations e documentação de API, e o Git contém os artefatos correspondentes. | O commit não comprova sozinho a invocação; a revisão inicial da documentação foi manual, enquanto o diário relata invocação na etapa de migrations. |
+| `AI_USAGE.md` seções 46–47 e commit `26357ad` | O diário registra a aplicação das skills no versionamento e os testes realizados; o commit contém código, testes e documentação resultantes. | O commit não demonstra sozinho a invocação das skills. |
 | [PR 4](https://github.com/vini0410/java-spring-senior-test/pull/4), merge `8d14223` | O histórico preserva o PR e inclui os commits de migrations e OpenAPI acima. | A existência do PR não comprova por si só que uma skill foi usada. |
 | [Avaliação de documentação](revisao-documentacao-avaliacao.md) e [avaliação de endpoints](testes-endpoints-avaliacao.md) | Ensaio controlado parcial com versões, resultados e limitações. | Não foi cego ou independente e não demonstra eficácia geral ou qualidade ao longo do tempo. |
 
@@ -115,6 +116,23 @@ evidência de falha da primeira versão seguida de ajuste; não se deve inventá
 O registro de uma instrução ou prompt efetivamente falho e sua reescrita, para
 o diário, permanece sujeito a evidência suficiente e revisão humana.
 
+### Conferência dos itens do kit
+
+Os recortes, motivos, integração com arquitetura e evolução de cada skill estão
+na seção «Recortes, arquitetura e evolução»; alternativas não criadas e uso pelo
+time aparecem nas seções seguintes. Dados proibidos e permissões estão em
+«Dados e permissões»; provas de uso e salvaguardas estão nesta seção e na
+seguinte. O diário referencia dois pedidos literais com resultados observados.
+
+A documentação registra a lacuna e o ajuste da primeira versão de
+`testes-endpoints`, mas não prova que essa versão foi executada e falhou. Não
+foi encontrada falha e ajuste equivalentes para `revisao-documentacao`; a
+suficiência do registro exigido para a primeira versão de cada skill e do
+exemplo de prompt falho permanece para avaliação humana, sem inventar evidências.
+Os cenários de avaliação existem, mas apenas uma parte foi exercitada em ensaio
+não independente; avaliação periódica é uma possibilidade, não prova de eficácia
+ao longo do tempo.
+
 ## Guardrails para contratos
 
 Os controles abaixo reduzem risco, mas não garantem que toda incompatibilidade
@@ -127,7 +145,7 @@ seja detectada. As skills orientam a revisão; não são bloqueios automáticos.
 | HTTP e OpenAPI | `OrganizationIntegrationTest` exercita rotas, validações e erros; `OpenApiIntegrationTest` confere rotas, respostas e partes dos schemas gerados. | Não cobre toda combinação de campos e erros nem compara automaticamente toda resposta real com o OpenAPI ou com uma versão anterior. |
 | Eventos | `KafkaEmployeeEventTest` verifica versão, chave, ausência de nome e e-mail e rejeição de versão não suportada; `KafkaPostgresIntegrationTest` exercita publicação e deduplicação em Kafka e PostgreSQL descartáveis. | Não há verificação geral de compatibilidade com consumidores externos ou todas as versões futuras. |
 | Persistência | Testes de PostgreSQL exercitam a migration inicial e fluxos persistidos; testes de integração verificam rollback e cenários de concorrência. | Não há plano ou teste de transição de dados legados, que está fora desta entrega. |
-| CI | O workflow executa `mvn verify`, exige a execução dos testes `PostgresIntegrationTest` e `KafkaPostgresIntegrationTest` e publica JaCoCo. | O workflow com Kafka ainda precisa ser validado no GitHub. Sua existência não prova que proteção de branch impeça merge com falhas; não há limiar automático de cobertura. |
+| CI | O workflow executa `mvn verify`, exige a execução dos testes `PostgresIntegrationTest` e `KafkaPostgresIntegrationTest` e publica JaCoCo. O [CI do PR 6](https://github.com/vini0410/java-spring-senior-test/actions/runs/51603788384) passou no commit `26357ad`. | Não prova sucesso de alterações posteriores nem que proteção de branch impeça merge com falhas; não há limiar automático de cobertura. |
 | Processo | `testes-endpoints` orienta testes e atualização de roteiros; `revisao-documentacao` confronta fontes, documentos e ADRs. A pessoa responsável revisa e autoriza commits e merges. | Essas instruções e a aprovação humana não são garantias automáticas de execução nem substituem os testes. |
 
 No desenvolvimento local, testes que escrevem ou apagam dados só devem ser

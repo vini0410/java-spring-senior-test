@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import com.senior.domain.department.DepartmentId;
 import com.senior.domain.position.PositionId;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class EmployeeTest {
@@ -55,5 +56,20 @@ class EmployeeTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new PositionId(-1L));
         assertThatIllegalArgumentException().isThrownBy(() -> new Employee(null, null, new Email("test"),
                 new DepartmentId(1L), new PositionId(2L), CREATED, EmployeeStatus.ACTIVE));
+    }
+
+    @Test
+    void rejectsEachMissingEmployeeReferenceOrState() {
+        EmployeeName name = new EmployeeName("Pessoa");
+        Email email = new Email("test@example.com");
+        DepartmentId department = new DepartmentId(1L);
+        PositionId position = new PositionId(2L);
+        List<Runnable> invalid = List.of(
+                () -> new Employee(1L, name, null, department, position, CREATED, EmployeeStatus.ACTIVE),
+                () -> new Employee(1L, name, email, null, position, CREATED, EmployeeStatus.ACTIVE),
+                () -> new Employee(1L, name, email, department, null, CREATED, EmployeeStatus.ACTIVE),
+                () -> new Employee(1L, name, email, department, position, null, EmployeeStatus.ACTIVE),
+                () -> new Employee(1L, name, email, department, position, CREATED, null));
+        invalid.forEach(create -> assertThatIllegalArgumentException().isThrownBy(create::run));
     }
 }

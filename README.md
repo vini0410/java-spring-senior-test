@@ -14,7 +14,9 @@ para um banco real.
 O checkout do CI configura `GIT_DEFAULT_HASH=sha256`, pois o repositório usa
 objetos Git SHA-256. A [execução do CI no PR 4](https://github.com/vini0410/java-spring-senior-test/actions/runs/51585002560)
 passou com Java 17 e confirmou os testes PostgreSQL da versão anterior à
-integração Kafka; o workflow atualizado ainda precisa passar no GitHub.
+integração Kafka. O [CI do PR 6](https://github.com/vini0410/java-spring-senior-test/actions/runs/51603788384)
+passou com o workflow atualizado e o commit `26357ad`, exigindo os testes
+PostgreSQL e Kafka. Alterações posteriores exigem nova validação.
 
 ## Organização e estado
 
@@ -190,6 +192,9 @@ validação do cadastro de departamento; os sucessos também criam dados.
 o cenário de sucesso cria dados.
 [`errors.http`](errors.http) exercita respostas de erro sem criar ou excluir dados;
 o cenário `500` consulta o fallback diretamente, sem simular uma falha interna.
+Os testes automatizados verificam limites do status de erro em contexto servlet
+simulado e o tratamento de resposta já comprometida; esses cenários não são
+reproduzidos pelo roteiro manual.
 [`openapi.http`](openapi.http) consulta os documentos OpenAPI e a página Swagger
 UI sem alterar dados.
 
