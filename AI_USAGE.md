@@ -864,3 +864,50 @@ um prompt falho. Esse requisito do diário continua pendente.
   fatos. A skill `revisao-documentacao` foi aplicada; não houve subagente.
 - Os destinos locais dos links e `git diff --check` passaram. A suíte da
   aplicação não foi repetida, pois a mudança é documental.
+
+## 46. Versionamento da API — 2026-12-24
+
+- Após autorização, a auditoria das skills foi commitada como `b35eb7d`.
+  Inicialmente, a pessoa responsável escolheu o prefixo `/api/v1` com
+  preservação das rotas existentes sem prefixo. Essa decisão foi revista na
+  etapa seguinte, registrada no ADR 0004 e na seção 47.
+- Na primeira versão, o mesmo controller expunha as duas formas das seis
+  operações de negócio. Foram atualizados o OpenAPI, os roteiros `.http` e a
+  documentação; os endpoints de documentação e saúde continuaram sem o prefixo.
+- Em uma cópia isolada, os três testes novos falharam na versão anterior pela
+  ausência das rotas e do contrato versionados. Com a alteração,
+  `OrganizationIntegrationTest` e `OpenApiIntegrationTest` passaram: 16 testes,
+  sem falhas ou ignorados, usando H2 em memória e polling e consumidor Kafka
+  desativados.
+- Uma aplicação própria com H2 descartável recebeu 30 requisições dos cinco
+  roteiros `.http`; os status e as mensagens esperadas dos cenários de erro
+  foram confirmados, assim como a equivalência das listagens versionada e
+  legada. Um script simulou as variáveis e referências dos roteiros; a
+  extensão REST Client não foi executada. A suíte completa não foi repetida.
+- As skills `testes-endpoints` e `revisao-documentacao` foram aplicadas; elas
+  não substituem a revisão humana. A evolução da API continua sem novo commit.
+
+## 47. Remoção dos aliases sem versão — 2026-12-24
+
+- Após esclarecimento, a pessoa responsável decidiu manter apenas as rotas
+  de negócio sob `/api/v1`. Os caminhos antigos foram removidos; clientes
+  anteriores precisam acrescentar o prefixo. O ADR 0004 registra a decisão e
+  a interpretação do enunciado, que permanece sujeita à avaliação da entrega.
+- Os testes e roteiros foram adaptados. Em cópia isolada da versão com aliases,
+  os dois testes de regressão falharam como esperado: a rota antiga retornou
+  `200` em vez de `404` e ainda constava no OpenAPI. Com a alteração, passaram
+  26 testes de API, erros, OpenAPI e logs em H2 descartável. O teste de
+  remoção foi ampliado e passou novamente, verificando que um `DELETE` antigo
+  não altera colaborador existente nem gera evento.
+- Os testes alterados de PostgreSQL e Kafka também passaram em containers
+  descartáveis: três testes, sem falhas ou ignorados. A primeira tentativa de
+  criar um socket Podman em caminho longo falhou; um caminho curto exclusivo
+  funcionou. Os três containers criados pela execução foram removidos pelo
+  Testcontainers; outros containers foram preservados.
+- Os cinco roteiros `.http` foram exercitados contra aplicação própria em H2:
+  30 requisições com os status esperados e mensagens de erro documentadas.
+  As referências foram simuladas por script, não pela extensão REST Client.
+  A aplicação e o socket temporários foram encerrados. A suíte completa não
+  foi repetida.
+- O agente trabalhou diretamente, sem subagente, e aplicou `testes-endpoints`
+  e `revisao-documentacao`. As skills não substituem revisão humana.

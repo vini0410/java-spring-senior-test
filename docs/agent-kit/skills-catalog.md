@@ -57,7 +57,7 @@ Não há lista mínima obrigatória nem uma skill nova aprovada por este catálo
 2. Para uma mudança HTTP, peça ao agente para aplicar `testes-endpoints` ao
    escopo: mapear rota e regra, comparar a versão anterior quando conhecida,
    executar testes seguros e manter o `.http` correspondente. Por exemplo,
-   mudanças em `DELETE /employees/{id}` devem respeitar a inativação idempotente
+   mudanças em `DELETE /api/v1/employees/{id}` devem respeitar a inativação idempotente
    do ADR 0002; não invente uma nova regra.
 3. Peça a `revisao-documentacao` para comparar o resultado com README, spec,
    OpenAPI e documentos afetados. Em mudança de eventos, inclua o ADR 0003,

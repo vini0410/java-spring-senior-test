@@ -51,6 +51,11 @@ fora do escopo desta entrega, que não será executada em produção real.
 | `POST` | `/departments` | Cria departamento |
 | `POST` | `/positions` | Cria cargo |
 
+Os caminhos acima reproduzem o enunciado. Por decisão da pessoa responsável,
+a implementação os expõe apenas sob a base `/api/v1`, conforme o
+[ADR 0004](adr/0004-versionamento-api.md); a interpretação do enunciado está
+sujeita à avaliação da entrega.
+
 ## 4. Requisitos de qualidade
 
 - Regras de negócio independentes de Spring e persistência.

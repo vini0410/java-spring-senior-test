@@ -24,7 +24,7 @@ A infraestrutura JPA organiza entidades em `entities/`, contratos Spring Data
 em `repositories/` e adaptadores das portas da aplicação em `stores/`.
 A criação e inativação de colaboradores usam uma porta transacional para manter
 colaborador e evento da outbox no mesmo commit. O controller está em
-`interfaces/rest/v1`; o pacote não altera as rotas. A separação da infraestrutura
+`interfaces/rest/v1` e oferece rotas sob `/api/v1`. A separação da infraestrutura
 de eventos e outras partes do desenho alvo ainda precisa evoluir. Veja
 [`project_structure.md`](project_structure.md), o [diagrama da arquitetura atual](docs/architecture.md)
 e [`docs/spec.md`](docs/spec.md).
@@ -132,13 +132,19 @@ ou o contrato [OpenAPI em JSON](http://localhost:8080/v3/api-docs)
 e a API não possuem autenticação; use somente em ambiente controlado. O botão
 “Try it out” pode criar ou alterar dados.
 
+As rotas de negócio usam o prefixo `/api/v1`; as antigas rotas sem prefixo,
+como `/employees`, não estão disponíveis. Clientes anteriores devem acrescentar
+o prefixo. O OpenAPI documenta as rotas versionadas; `/v3/api-docs`,
+`/swagger-ui/index.html` e `/actuator/health` não recebem esse prefixo. A
+decisão e seus limites estão no [ADR 0004](docs/adr/0004-versionamento-api.md).
+
 Todas as requisições POST usam JSON e retornam `201` com o objeto criado:
 
 | Método e rota | Corpo |
 | --- | --- |
-| `POST /departments` | `{"name":"RH","costCenterCode":"100"}` |
-| `POST /positions` | `{"title":"Analista","level":"Sênior"}` |
-| `POST /employees` | `{"name":"Ana","email":"ana@example.com","departmentId":1,"positionId":1}` |
+| `POST /api/v1/departments` | `{"name":"RH","costCenterCode":"100"}` |
+| `POST /api/v1/positions` | `{"title":"Analista","level":"Sênior"}` |
+| `POST /api/v1/employees` | `{"name":"Ana","email":"ana@example.com","departmentId":1,"positionId":1}` |
 
 No cadastro de departamento, `name` e `costCenterCode` são obrigatórios, não
 podem estar vazios após `String.trim()` e têm limite de 255 caracteres cada.
@@ -149,9 +155,11 @@ No cadastro de cargo, `title` e `level` têm as mesmas regras de obrigatoriedade
 `trim()` e limite de 255 caracteres. Os valores são preservados, sem restrição
 de duplicidade; o retorno `201` contém `id`, `title` e `level`.
 
-`GET /employees` lista colaboradores ativos e `GET /employees/search?department=RH`
+`GET /api/v1/employees` lista colaboradores ativos e
+`GET /api/v1/employees/search?department=RH`
 filtra pelo nome exato do departamento, sem distinguir maiúsculas de minúsculas.
-O colaborador criado recebe `createdAt` e status `ACTIVE`. `DELETE /employees/{id}`
+O colaborador criado recebe `createdAt` e status `ACTIVE`.
+`DELETE /api/v1/employees/{id}`
 inativa o colaborador e retorna `204`; repetições também retornam `204` sem
 gerar outro evento. Um ID inexistente retorna `404`. Inativos deixam de aparecer
 nas duas consultas, mas permanecem no banco e seu e-mail continua reservado.
@@ -338,6 +346,9 @@ As entidades requeridas são:
 A API deve oferecer `GET /employees`, `POST /employees`,
 `DELETE /employees/{id}`, `GET /employees/search?department=RH`,
 `POST /departments` e `POST /positions`.
+Esses caminhos reproduzem o enunciado. Por decisão da pessoa responsável,
+a implementação usa `/api/v1` como base e não expõe os caminhos sem prefixo.
+Essa interpretação do enunciado ainda depende da avaliação da entrega.
 
 Ao criar um colaborador, publicar `EmployeeCreatedEvent`; ao inativá-lo,
 publicar `EmployeeStatusChangedEvent`. Consumidores internos devem gerar logs

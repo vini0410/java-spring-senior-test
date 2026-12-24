@@ -66,11 +66,11 @@ class KafkaPostgresIntegrationTest {
 
     @Test
     void publishesOutboxThroughKafkaAndDeduplicatesRedelivery() throws Exception {
-        long departmentId = create("/departments", "{\"name\":\"Synthetic\",\"costCenterCode\":\"100\"}");
-        long positionId = create("/positions", "{\"title\":\"Synthetic\",\"level\":\"Junior\"}");
-        long employeeId = create("/employees", "{\"name\":\"Synthetic\",\"email\":\"kafka@example.test\","
+        long departmentId = create("/api/v1/departments", "{\"name\":\"Synthetic\",\"costCenterCode\":\"100\"}");
+        long positionId = create("/api/v1/positions", "{\"title\":\"Synthetic\",\"level\":\"Junior\"}");
+        long employeeId = create("/api/v1/employees", "{\"name\":\"Synthetic\",\"email\":\"kafka@example.test\","
                 + "\"departmentId\":" + departmentId + ",\"positionId\":" + positionId + "}");
-        mvc.perform(delete("/employees/{id}", employeeId)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/employees/{id}", employeeId)).andExpect(status().isNoContent());
 
         var ids = jdbc.queryForList(
                 "select event_id from outbox_events where employee_id = ? order by occurred_at",

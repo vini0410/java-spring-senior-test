@@ -67,6 +67,12 @@ usa o nome exato de departamento, ignorando maiúsculas/minúsculas; não há
 paginação. Definir outra semântica ou acrescentar paginação está fora desta
 entrega, sem mudar o comportamento existente.
 
+As rotas de negócio são expostas apenas com prefixo `/api/v1`; as rotas
+anteriores sem prefixo não estão disponíveis. O contrato OpenAPI inclui as
+rotas versionadas; as rotas de documentação e saúde permanecem sem esse
+prefixo. A decisão está no
+[ADR 0004](adr/0004-versionamento-api.md).
+
 Os erros tratados pela aplicação retornam `status`, `error` e `message` em JSON.
 As mensagens são genéricas e compartilhadas com os logs de erro, sem expor
 detalhes da exceção. O README descreve os status principais. Erros após o

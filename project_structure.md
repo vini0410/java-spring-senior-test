@@ -145,7 +145,9 @@ cargo e colaborador usam casos de uso e portas independentes de frameworks,
 implementadas por adaptadores JPA. Para colaboradores, a unidade de trabalho
 mantém atualização e outbox na mesma transação e bloqueia a linha durante a
 inativação. O controller retorna DTOs, sem expor entidades JPA. O caminho Java
-`rest/v1` organiza o código e não altera as rotas HTTP existentes.
+`rest/v1` organiza o código; as rotas de negócio estão disponíveis apenas sob
+`/api/v1`, sem aliases para os caminhos anteriores, conforme o
+[ADR 0004](docs/adr/0004-versionamento-api.md).
 
 Destino das migrations: `src/main/resources/db/migration/`. PostgreSQL é alvo
 para persistência durável; H2 permanece para inicialização local. Flyway foi
@@ -163,6 +165,10 @@ está fora do escopo desta entrega.
 - `Position`: `id`, `title`, `level`.
 
 ### Rotas
+
+Os caminhos abaixo reproduzem o enunciado. A implementação usa `/api/v1` como
+base e não expõe os caminhos sem prefixo, como documentado no ADR 0004. A
+interpretação do enunciado permanece sujeita à avaliação da entrega.
 
 - `GET /employees`
 - `POST /employees`

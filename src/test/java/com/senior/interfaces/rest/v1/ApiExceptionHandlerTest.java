@@ -45,14 +45,14 @@ class ApiExceptionHandlerTest {
     @Test
     void returnsStandardBadRequestForValidationAndMalformedJson() throws Exception {
         for (String body : new String[]{"{\"costCenterCode\":\"100\"}", "{invalid"}) {
-            mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON).content(body))
+            mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                     .andExpect(jsonPath("$.status").value(400))
                     .andExpect(jsonPath("$.error").value("Bad Request"))
                     .andExpect(jsonPath("$.message").value("Requisição inválida."));
         }
-        mvc.perform(get("/employees/search"))
+        mvc.perform(get("/api/v1/employees/search"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Requisição inválida."));
     }
@@ -60,7 +60,7 @@ class ApiExceptionHandlerTest {
     @Test
     void hidesDetailsInNotFoundAndUnexpectedErrors() throws Exception {
         doThrow(new EmployeeResourceNotFoundException()).when(inactivate).inactivate(12L);
-        mvc.perform(delete("/employees/12"))
+        mvc.perform(delete("/api/v1/employees/12"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Recurso não encontrado."))
@@ -68,7 +68,7 @@ class ApiExceptionHandlerTest {
 
         when(department.create(anyString(), anyString()))
                 .thenThrow(new IllegalStateException("synthetic-secret"));
-        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"RH\",\"costCenterCode\":\"100\"}"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500))
@@ -78,14 +78,14 @@ class ApiExceptionHandlerTest {
 
     @Test
     void preservesFrameworkStatusAndAllowHeader() throws Exception {
-        mvc.perform(get("/departments"))
+        mvc.perform(get("/api/v1/departments"))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(header().string("Allow", containsString("POST")))
                 .andExpect(jsonPath("$.message").value("Método não permitido."));
-        mvc.perform(post("/departments").contentType(MediaType.TEXT_PLAIN).content("invalid"))
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.TEXT_PLAIN).content("invalid"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Tipo de conteúdo não suportado."));
-        mvc.perform(get("/employees").accept(MediaType.APPLICATION_XML))
+        mvc.perform(get("/api/v1/employees").accept(MediaType.APPLICATION_XML))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.message").value("Formato de resposta não aceito."));
@@ -94,7 +94,7 @@ class ApiExceptionHandlerTest {
     @Test
     void preservesAnnotatedStatusWithoutExposingReason() throws Exception {
         when(department.create(anyString(), anyString())).thenThrow(new AnnotatedFailure());
-        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"RH\",\"costCenterCode\":\"100\"}"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.message").value("Muitas requisições."))

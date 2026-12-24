@@ -63,14 +63,14 @@ class OrganizationIntegrationTest {
 
     @Test
     void createsDepartmentAndPositionWithUnchangedResponseFields() throws Exception {
-        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"RH\",\"costCenterCode\":\"100\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.name").value("RH"))
                 .andExpect(jsonPath("$.costCenterCode").value("100"))
                 .andExpect(jsonPath("$.*", hasSize(3)));
-        mvc.perform(post("/positions").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/positions").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Analista\",\"level\":\"Sênior\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
@@ -83,7 +83,7 @@ class OrganizationIntegrationTest {
     void validatesDepartmentFieldsAndPersistsOnlyValidRequests() throws Exception {
         String maximum = "x".repeat(255);
         String tooLong = "x".repeat(256);
-        String created = mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+        String created = mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("name", maximum, "costCenterCode", maximum))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value(maximum))
@@ -104,7 +104,7 @@ class OrganizationIntegrationTest {
                 json.writeValueAsString(Map.of("name", tooLong, "costCenterCode", "100")),
                 json.writeValueAsString(Map.of("name", "RH", "costCenterCode", tooLong)));
         for (String body : invalid) {
-            mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON).content(body))
+            mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
         assertThat(departments.count()).isEqualTo(1);
@@ -113,8 +113,8 @@ class OrganizationIntegrationTest {
     @Test
     void allowsDuplicateDepartmentValuesWithoutNormalization() throws Exception {
         String body = "{\"name\":\" RH \",\"costCenterCode\":\" 100 \"}";
-        long first = create("/departments", body);
-        long second = create("/departments", body);
+        long first = create("/api/v1/departments", body);
+        long second = create("/api/v1/departments", body);
 
         assertThat(first).isNotEqualTo(second);
         assertThat(departments.findById(second).orElseThrow().getName()).isEqualTo(" RH ");
@@ -124,7 +124,7 @@ class OrganizationIntegrationTest {
     @Test
     void preservesWhitespaceAcceptedByExistingValidation() throws Exception {
         String body = json.writeValueAsString(Map.of("name", "\u2003", "costCenterCode", "\u2003"));
-        long id = create("/departments", body);
+        long id = create("/api/v1/departments", body);
 
         assertThat(departments.findById(id).orElseThrow().getName()).isEqualTo("\u2003");
     }
@@ -134,8 +134,8 @@ class OrganizationIntegrationTest {
         String maximum = "x".repeat(255);
         String tooLong = "x".repeat(256);
         String body = json.writeValueAsString(Map.of("title", maximum, "level", "\u2003"));
-        long first = create("/positions", body);
-        long second = create("/positions", body);
+        long first = create("/api/v1/positions", body);
+        long second = create("/api/v1/positions", body);
         assertThat(first).isNotEqualTo(second);
         assertThat(positions.findById(first).orElseThrow().getTitle()).isEqualTo(maximum);
         assertThat(positions.findById(first).orElseThrow().getLevel()).isEqualTo("\u2003");
@@ -145,7 +145,7 @@ class OrganizationIntegrationTest {
                 "{\"title\":\" \",\"level\":\"Pleno\"}", "{\"title\":\"Analista\",\"level\":\" \"}",
                 json.writeValueAsString(Map.of("title", tooLong, "level", "Pleno")),
                 json.writeValueAsString(Map.of("title", "Analista", "level", tooLong)))) {
-            mvc.perform(post("/positions").contentType(MediaType.APPLICATION_JSON).content(invalid))
+            mvc.perform(post("/api/v1/positions").contentType(MediaType.APPLICATION_JSON).content(invalid))
                     .andExpect(status().isBadRequest());
         }
         assertThat(positions.count()).isEqualTo(2);
@@ -153,16 +153,16 @@ class OrganizationIntegrationTest {
 
     @Test
     void createsSearchesListsAndDeletesEmployees() throws Exception {
-        long rh = create("/departments", """
+        long rh = create("/api/v1/departments", """
                 {"name":"RH","costCenterCode":"100"}
                 """);
-        long technology = create("/departments", """
+        long technology = create("/api/v1/departments", """
                 {"name":"Tecnologia","costCenterCode":"200"}
                 """);
-        long position = create("/positions", """
+        long position = create("/api/v1/positions", """
                 {"title":"Analista","level":"Sênior"}
                 """);
-        String response = mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+        String response = mvc.perform(post("/api/v1/employees").contentType(MediaType.APPLICATION_JSON)
                         .content(employee("Ana", "ana@example.com", rh, position)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.departmentId").value(rh))
@@ -172,49 +172,77 @@ class OrganizationIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         JsonNode created = json.readTree(response);
         long id = created.get("id").asLong();
-        create("/employees", employee("Bia", "bia@example.com", technology, position));
+        create("/api/v1/employees", employee("Bia", "bia@example.com", technology, position));
 
-        mvc.perform(get("/employees")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)));
-        mvc.perform(get("/employees/search").param("department", "rh"))
+        mvc.perform(get("/api/v1/employees")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)));
+        mvc.perform(get("/api/v1/employees/search").param("department", "rh"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].name").value("Ana"))
                 .andExpect(jsonPath("$[0].createdAt").value(created.get("createdAt").asText()));
-        mvc.perform(get("/employees/search").param("department", "Financeiro"))
+        mvc.perform(get("/api/v1/employees/search").param("department", "Financeiro"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
         assertThat(outbox.count()).isEqualTo(2);
-        mvc.perform(delete("/employees/{id}", id)).andExpect(status().isNoContent());
-        mvc.perform(delete("/employees/{id}", id)).andExpect(status().isNoContent());
-        mvc.perform(get("/employees")).andExpect(jsonPath("$", hasSize(1)));
-        mvc.perform(get("/employees/search").param("department", "rh"))
+        mvc.perform(delete("/api/v1/employees/{id}", id)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/employees/{id}", id)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/employees")).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/api/v1/employees/search").param("department", "rh"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
         assertThat(employees.findById(id).orElseThrow().getStatus()).isEqualTo(EmployeeStatus.INACTIVE);
         assertThat(outbox.count()).isEqualTo(3);
-        mvc.perform(delete("/employees/{id}", 999999)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/employees/{id}", 999999)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsUnversionedRoutesAndUnknownVersions() throws Exception {
+        long department = create("/api/v1/departments", """
+                {"name":"RH","costCenterCode":"100"}
+                """);
+        long position = create("/api/v1/positions", """
+                {"title":"Analista","level":"Pleno"}
+                """);
+        long employee = create("/api/v1/employees",
+                employee("Pessoa Teste", "versionamento@example.com", department, position));
+
+        mvc.perform(get("/employees")).andExpect(status().isNotFound());
+        mvc.perform(get("/employees/search").param("department", "RH")).andExpect(status().isNotFound());
+        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/employees/{id}", employee)).andExpect(status().isNotFound());
+        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/positions").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound());
+        assertThat(departments.count()).isEqualTo(1);
+        assertThat(positions.count()).isEqualTo(1);
+        assertThat(employees.count()).isEqualTo(1);
+        assertThat(employees.findById(employee).orElseThrow().getStatus()).isEqualTo(EmployeeStatus.ACTIVE);
+        assertThat(outbox.count()).isEqualTo(1);
+        mvc.perform(get("/api/v2/employees")).andExpect(status().isNotFound());
     }
 
     @Test
     void rejectsInvalidInputMissingReferencesAndDuplicateEmail() throws Exception {
-        long department = create("/departments", """
+        long department = create("/api/v1/departments", """
                 {"name":"RH","costCenterCode":"100"}
                 """);
-        long position = create("/positions", """
+        long position = create("/api/v1/positions", """
                 {"title":"Analista","level":"Pleno"}
                 """);
-        mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\" \",\"costCenterCode\":\"100\"}")).andExpect(status().isBadRequest());
-        mvc.perform(post("/positions").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/positions").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"Analista\",\"level\":\"\"}")).andExpect(status().isBadRequest());
-        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/employees").contentType(MediaType.APPLICATION_JSON)
                 .content(employee("Ana", "invalid", department, position))).andExpect(status().isBadRequest());
-        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/employees").contentType(MediaType.APPLICATION_JSON)
                 .content(employee("Ana", "ana@example.com", 999999, position))).andExpect(status().isNotFound());
-        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/employees").contentType(MediaType.APPLICATION_JSON)
                 .content(employee("Ana", "ana@example.com", department, 999999))).andExpect(status().isNotFound());
-        create("/employees", employee("Ana", "ana@example.com", department, position));
-        mvc.perform(post("/employees").contentType(MediaType.APPLICATION_JSON)
+        create("/api/v1/employees", employee("Ana", "ana@example.com", department, position));
+        mvc.perform(post("/api/v1/employees").contentType(MediaType.APPLICATION_JSON)
                 .content(employee("Ana", "ana@example.com", department, position))).andExpect(status().isConflict());
-        mvc.perform(get("/employees/search")).andExpect(status().isBadRequest());
-        mvc.perform(get("/employees")).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/api/v1/employees/search")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/employees")).andExpect(jsonPath("$", hasSize(1)));
         assertThat(outbox.count()).isEqualTo(1);
     }
 

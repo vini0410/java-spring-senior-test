@@ -66,15 +66,15 @@ class PostgresIntegrationTest {
 
     @Test
     void persistsEmployeeAndProcessesEventsWithPostgres() throws Exception {
-        long departmentId = create("/departments", "{\"name\":\"Synthetic\",\"costCenterCode\":\"100\"}");
-        long positionId = create("/positions", "{\"title\":\"Synthetic\",\"level\":\"Junior\"}");
-        long employeeId = create("/employees", "{\"name\":\"Synthetic\",\"email\":\"synthetic@example.test\","
+        long departmentId = create("/api/v1/departments", "{\"name\":\"Synthetic\",\"costCenterCode\":\"100\"}");
+        long positionId = create("/api/v1/positions", "{\"title\":\"Synthetic\",\"level\":\"Junior\"}");
+        long employeeId = create("/api/v1/employees", "{\"name\":\"Synthetic\",\"email\":\"synthetic@example.test\","
                 + "\"departmentId\":" + departmentId + ",\"positionId\":" + positionId + "}");
 
-        mvc.perform(get("/employees/search").param("department", "synthetic"))
+        mvc.perform(get("/api/v1/employees/search").param("department", "synthetic"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(employeeId));
-        mvc.perform(delete("/employees/{id}", employeeId)).andExpect(status().isNoContent());
-        mvc.perform(delete("/employees/{id}", employeeId)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/employees/{id}", employeeId)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/employees/{id}", employeeId)).andExpect(status().isNoContent());
         assertThat(jdbc.queryForObject("select status from employees where id = ?", String.class, employeeId))
                 .isEqualTo("INACTIVE");
         var eventIds = jdbc.queryForList(

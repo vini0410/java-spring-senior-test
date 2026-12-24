@@ -6,7 +6,7 @@ externos.
 
 ```mermaid
 flowchart LR
-    client["Cliente HTTP"] --> controller["Controller REST"]
+    client["Cliente HTTP"] --> controller["Controller REST: /api/v1"]
     controller --> services["Casos de uso"]
     services --> domain["Domínio"]
     services --> ports["Portas de persistência"]
