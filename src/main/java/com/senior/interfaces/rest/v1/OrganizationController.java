@@ -1,0 +1,79 @@
+package com.senior.interfaces.rest.v1;
+
+import java.util.List;
+
+import com.senior.application.employee.OrganizationService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class OrganizationController {
+    private final OrganizationService service;
+
+    OrganizationController(OrganizationService service) {
+        this.service = service;
+    }
+
+    record EmployeeRequest(@NotBlank @Size(max = 255) String name,
+                           @NotBlank @Email @Size(max = 255) String email,
+                           @NotNull @Positive Long departmentId,
+                           @NotNull @Positive Long positionId) {}
+    record DepartmentRequest(@NotBlank @Size(max = 255) String name,
+                             @NotBlank @Size(max = 255) String costCenterCode) {}
+    record PositionRequest(@NotBlank @Size(max = 255) String title,
+                           @NotBlank @Size(max = 255) String level) {}
+
+    @GetMapping("/employees")
+    List<OrganizationService.EmployeeView> employees() {
+        return service.list(null);
+    }
+
+    @GetMapping("/employees/search")
+    List<OrganizationService.EmployeeView> search(@RequestParam String department) {
+        return service.list(department);
+    }
+
+    @PostMapping("/employees")
+    ResponseEntity<OrganizationService.EmployeeView> createEmployee(@Valid @RequestBody EmployeeRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createEmployee(
+                request.name(), request.email(), request.departmentId(), request.positionId()));
+    }
+
+    @DeleteMapping("/employees/{id}")
+    ResponseEntity<Void> deleteEmployee(@PathVariable Long id) {
+        service.deleteEmployee(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/departments")
+    ResponseEntity<OrganizationService.DepartmentView> createDepartment(@Valid @RequestBody DepartmentRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.createDepartment(request.name(), request.costCenterCode()));
+    }
+
+    @PostMapping("/positions")
+    ResponseEntity<OrganizationService.PositionView> createPosition(@Valid @RequestBody PositionRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.createPosition(request.title(), request.level()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<Void> conflict() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).build();
+    }
+}

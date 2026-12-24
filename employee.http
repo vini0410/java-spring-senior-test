@@ -1,0 +1,78 @@
+# Testes manuais em ambiente local isolado, com dados sinteticos.
+# Nao aponte para producao: as requisicoes criam e excluem dados.
+# Execute os blocos na ordem no REST Client do VS Code; os IDs usam as respostas.
+# Confirme que cada cadastro retornou 201 antes de executar os blocos dependentes.
+# Antes de excluir, confira se o ID resolvido pertence ao colaborador deste teste.
+# Troque o e-mail antes de repetir o fluxo em um banco que ainda contenha o registro.
+
+@baseUrl = http://localhost:8080
+@employeeEmail = employee.manual@example.com
+
+### Criar departamento para o teste — esperado: 201
+# @name createDepartment
+POST {{baseUrl}}/departments
+Content-Type: application/json
+
+{
+  "name": "RH",
+  "costCenterCode": "MANUAL-001"
+}
+
+### Criar cargo para o teste — esperado: 201
+# @name createPosition
+POST {{baseUrl}}/positions
+Content-Type: application/json
+
+{
+  "title": "Analista",
+  "level": "Pleno"
+}
+
+### Criar colaborador — esperado: 201 e status ACTIVE
+# @name createEmployee
+POST {{baseUrl}}/employees
+Content-Type: application/json
+
+{
+  "name": "Colaborador de Teste",
+  "email": "{{employeeEmail}}",
+  "departmentId": {{createDepartment.response.body.$.id}},
+  "positionId": {{createPosition.response.body.$.id}}
+}
+
+### Criar colaborador com e-mail duplicado — esperado: 409
+POST {{baseUrl}}/employees
+Content-Type: application/json
+
+{
+  "name": "Outro Colaborador",
+  "email": "{{employeeEmail}}",
+  "departmentId": {{createDepartment.response.body.$.id}},
+  "positionId": {{createPosition.response.body.$.id}}
+}
+
+### Listar colaboradores — esperado: 200 e colaborador criado
+GET {{baseUrl}}/employees
+
+### Buscar por departamento — esperado: 200 e colaborador criado
+GET {{baseUrl}}/employees/search?department=RH
+
+### Buscar sem departamento — esperado: 400
+GET {{baseUrl}}/employees/search
+
+### Criar colaborador com e-mail invalido — esperado: 400
+POST {{baseUrl}}/employees
+Content-Type: application/json
+
+{
+  "name": "Colaborador de Teste",
+  "email": "invalido",
+  "departmentId": {{createDepartment.response.body.$.id}},
+  "positionId": {{createPosition.response.body.$.id}}
+}
+
+### Excluir o colaborador criado — esperado: 204; exclusao fisica
+DELETE {{baseUrl}}/employees/{{createEmployee.response.body.$.id}}
+
+### Excluir novamente — esperado: 404
+DELETE {{baseUrl}}/employees/{{createEmployee.response.body.$.id}}
