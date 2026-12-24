@@ -1,11 +1,10 @@
 package com.senior;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.after;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -14,9 +13,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.senior.application.employee.impl.OrganizationService;
-import com.senior.domain.employee.EmployeeCreatedEvent;
-import com.senior.infrastructure.events.consumer.EmployeeEventListener;
+import com.senior.application.employee.interfaces.CreateEmployee;
+import com.senior.application.employee.interfaces.InactivateEmployee;
+import com.senior.domain.employee.EmployeeStatus;
+import com.senior.infrastructure.events.consumer.EmployeeHistoryRepository;
+import com.senior.infrastructure.events.outbox.OutboxEventRepository;
 import com.senior.infrastructure.persistence.jpa.Department;
 import com.senior.infrastructure.persistence.jpa.DepartmentRepository;
 import com.senior.infrastructure.persistence.jpa.EmployeeRepository;
@@ -24,6 +25,9 @@ import com.senior.infrastructure.persistence.jpa.Position;
 import com.senior.infrastructure.persistence.jpa.PositionRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +38,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest
+@SpringBootTest(properties = "outbox.polling.enabled=false")
 @AutoConfigureMockMvc
 class OrganizationIntegrationTest {
     @Autowired MockMvc mvc;
@@ -42,12 +46,16 @@ class OrganizationIntegrationTest {
     @Autowired EmployeeRepository employees;
     @Autowired DepartmentRepository departments;
     @Autowired PositionRepository positions;
-    @Autowired OrganizationService service;
+    @Autowired CreateEmployee createEmployee;
+    @Autowired InactivateEmployee inactivateEmployee;
     @Autowired TransactionTemplate transactions;
-    @SpyBean EmployeeEventListener listener;
+    @SpyBean OutboxEventRepository outbox;
+    @Autowired EmployeeHistoryRepository history;
 
     @BeforeEach
     void clean() {
+        history.deleteAll();
+        outbox.deleteAll();
         employees.deleteAll();
         departments.deleteAll();
         positions.deleteAll();
@@ -173,10 +181,15 @@ class OrganizationIntegrationTest {
                 .andExpect(jsonPath("$[0].createdAt").value(created.get("createdAt").asText()));
         mvc.perform(get("/employees/search").param("department", "Financeiro"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
-        verify(listener, timeout(5000).times(2)).onEmployeeCreated(any(EmployeeCreatedEvent.class));
+        assertThat(outbox.count()).isEqualTo(2);
         mvc.perform(delete("/employees/{id}", id)).andExpect(status().isNoContent());
-        mvc.perform(delete("/employees/{id}", id)).andExpect(status().isNotFound());
+        mvc.perform(delete("/employees/{id}", id)).andExpect(status().isNoContent());
         mvc.perform(get("/employees")).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/employees/search").param("department", "rh"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+        assertThat(employees.findById(id).orElseThrow().getStatus()).isEqualTo(EmployeeStatus.INACTIVE);
+        assertThat(outbox.count()).isEqualTo(3);
+        mvc.perform(delete("/employees/{id}", 999999)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -202,7 +215,7 @@ class OrganizationIntegrationTest {
                 .content(employee("Ana", "ana@example.com", department, position))).andExpect(status().isConflict());
         mvc.perform(get("/employees/search")).andExpect(status().isBadRequest());
         mvc.perform(get("/employees")).andExpect(jsonPath("$", hasSize(1)));
-        verify(listener, timeout(5000).times(1)).onEmployeeCreated(any(EmployeeCreatedEvent.class));
+        assertThat(outbox.count()).isEqualTo(1);
     }
 
     @Test
@@ -210,11 +223,73 @@ class OrganizationIntegrationTest {
         Department department = departments.save(new Department("RH", "100"));
         Position position = positions.save(new Position("Analista", "Junior"));
         transactions.executeWithoutResult(transaction -> {
-            service.createEmployee("Ana", "ana@example.com", department.getId(), position.getId());
+            createEmployee.create("Ana", "ana@example.com", department.getId(), position.getId());
             transaction.setRollbackOnly();
         });
-        verify(listener, after(300).never()).onEmployeeCreated(any(EmployeeCreatedEvent.class));
-        org.assertj.core.api.Assertions.assertThat(employees.count()).isZero();
+        assertThat(employees.count()).isZero();
+        assertThat(outbox.count()).isZero();
+        assertThat(history.count()).isZero();
+    }
+
+    @Test
+    void rollsBackInactivationAndItsEventTogether() {
+        Department department = departments.save(new Department("RH", "100"));
+        Position position = positions.save(new Position("Analista", "Junior"));
+        long id = createEmployee.create("Ana", "ana@example.com", department.getId(), position.getId()).id();
+        assertThat(outbox.count()).isEqualTo(1);
+
+        transactions.executeWithoutResult(transaction -> {
+            inactivateEmployee.inactivate(id);
+            transaction.setRollbackOnly();
+        });
+
+        assertThat(employees.findById(id).orElseThrow().getStatus()).isEqualTo(EmployeeStatus.ACTIVE);
+        assertThat(outbox.count()).isEqualTo(1);
+    }
+
+    @Test
+    void rollsBackCreationWhenOutboxWriteFails() {
+        Department department = departments.save(new Department("RH", "100"));
+        Position position = positions.save(new Position("Analista", "Junior"));
+        doThrow(new IllegalStateException("synthetic outbox failure")).when(outbox).save(any());
+
+        assertThatThrownBy(() -> createEmployee.create("Ana", "ana@example.com", department.getId(), position.getId()))
+                .hasRootCauseInstanceOf(IllegalStateException.class);
+        assertThat(employees.count()).isZero();
+        assertThat(outbox.count()).isZero();
+    }
+
+    @Test
+    void rollsBackInactivationWhenOutboxWriteFails() {
+        Department department = departments.save(new Department("RH", "100"));
+        Position position = positions.save(new Position("Analista", "Junior"));
+        long id = createEmployee.create("Ana", "ana@example.com", department.getId(), position.getId()).id();
+        doThrow(new IllegalStateException("synthetic outbox failure")).when(outbox).save(any());
+
+        assertThatThrownBy(() -> inactivateEmployee.inactivate(id))
+                .hasRootCauseInstanceOf(IllegalStateException.class);
+        assertThat(employees.findById(id).orElseThrow().getStatus()).isEqualTo(EmployeeStatus.ACTIVE);
+        assertThat(outbox.count()).isEqualTo(1);
+    }
+
+    @Test
+    void simultaneousInactivationsCreateOneStatusEvent() throws Exception {
+        Department department = departments.save(new Department("RH", "100"));
+        Position position = positions.save(new Position("Analista", "Junior"));
+        long id = createEmployee.create("Ana", "ana@example.com", department.getId(), position.getId()).id();
+        CountDownLatch start = new CountDownLatch(1);
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> first = executor.submit(() -> { start.await(); inactivateEmployee.inactivate(id); return null; });
+            Future<?> second = executor.submit(() -> { start.await(); inactivateEmployee.inactivate(id); return null; });
+            start.countDown();
+            first.get();
+            second.get();
+        } finally {
+            executor.shutdownNow();
+        }
+        assertThat(employees.findById(id).orElseThrow().getStatus()).isEqualTo(EmployeeStatus.INACTIVE);
+        assertThat(outbox.count()).isEqualTo(2);
     }
 
     private long create(String path, String content) throws Exception {

@@ -15,7 +15,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.senior.application.department.interfaces.CreateDepartment;
-import com.senior.application.employee.impl.OrganizationService;
+import com.senior.application.employee.interfaces.CreateEmployee;
+import com.senior.application.employee.interfaces.EmployeeResourceNotFoundException;
+import com.senior.application.employee.interfaces.FindEmployees;
+import com.senior.application.employee.interfaces.InactivateEmployee;
 import com.senior.application.position.interfaces.CreatePosition;
 import com.senior.infrastructure.web.ApiExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,18 +27,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 class ApiExceptionHandlerTest {
     private final CreateDepartment department = mock(CreateDepartment.class);
-    private final OrganizationService organization = mock(OrganizationService.class);
+    private final InactivateEmployee inactivate = mock(InactivateEmployee.class);
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(
-                        new OrganizationController(organization, department, mock(CreatePosition.class)))
+                        new OrganizationController(mock(CreateEmployee.class), mock(FindEmployees.class),
+                                inactivate, department, mock(CreatePosition.class)))
                 .setControllerAdvice(new ApiExceptionHandler()).build();
     }
 
@@ -56,8 +59,7 @@ class ApiExceptionHandlerTest {
 
     @Test
     void hidesDetailsInNotFoundAndUnexpectedErrors() throws Exception {
-        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "synthetic-secret"))
-                .when(organization).deleteEmployee(12L);
+        doThrow(new EmployeeResourceNotFoundException()).when(inactivate).inactivate(12L);
         mvc.perform(delete("/employees/12"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))

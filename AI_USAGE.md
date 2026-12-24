@@ -423,6 +423,11 @@ antes de virarem comportamento.
 - O cadastro de cargo passou a usar modelo e validação de domínio, caso de uso
   e porta independentes de framework e adaptador JPA. O contrato HTTP e o
   comportamento anterior de validação, valores e duplicidade foram preservados.
+- A pessoa responsável aprovou inativação lógica idempotente, consultas somente
+  de ativos e outbox local com processamento assíncrono. Também definiu até
+  três tentativas com intervalo de 30 segundos, recuperação manual no banco e
+  retenção por tempo indeterminado. Essas decisões foram registradas no
+  ADR 0002, mas ainda não estão implementadas.
 - A primeira execução falhou na compilação porque o teste isolado do controller
   não fornecia a nova dependência; o teste foi atualizado. `mvn verify` passou
   depois com 41 testes em Java 21 e H2 isolado, em cópia temporária.
@@ -431,3 +436,45 @@ antes de virarem comportamento.
   executado. Foram aplicados manualmente os procedimentos das skills de
   endpoints e revisão documental; a invocação formal não foi realizada.
   PostgreSQL, Java 17 e OpenAPI não foram verificados.
+
+## 25. Inativação, outbox e histórico — 2026-12-23
+
+- As decisões do ADR 0002 foram aplicadas: inativação idempotente, consultas
+  apenas de ativos e gravação transacional dos eventos de criação e alteração
+  de status. O e-mail continua único mesmo após a inativação.
+- A outbox local reserva eventos com lock e token, processa o histórico e a
+  conclusão na mesma transação e deduplica pelo ID do evento. Foram adotadas
+  três tentativas, intervalo de 30 segundos, estado `FAILED` e recuperação
+  manual documentada; eventos e histórico não têm limpeza automática.
+- A primeira execução da suíte encontrou falha em um teste de expiração de
+  reserva, causado pela precisão temporal do H2 na preparação do teste. O teste
+  foi corrigido e `mvn verify` passou com 50 testes em Java 21 e H2 isolado.
+  Uma execução posterior dos sete testes da outbox confirmou também o comando
+  documentado de recuperação manual em H2.
+- Uma instância própria, com porta aleatória e H2 em memória, confirmou criação,
+  busca, inativação repetida, filtros, conflito de e-mail, `404` e processamento
+  assíncrono de dois eventos. As referências de `employee.http` foram simuladas
+  por script; a extensão REST Client não foi executada. A comparação documental
+  e os procedimentos de endpoints foram aplicados manualmente; a invocação
+  formal das skills não foi realizada.
+- PostgreSQL, migrations, recuperação em PostgreSQL, Java 17 e OpenAPI não
+  foram verificados. O serviço de colaboradores ainda depende de infraestrutura,
+  e não há endpoint de consulta de histórico nem alertas automáticos. O H2 em
+  memória não preserva os eventos após o encerramento.
+
+## 26. Separação de colaboradores — 2026-12-23
+
+- O serviço legado foi dividido em modelo de domínio, casos de uso de criação,
+  consulta e inativação e portas de persistência e unidade de trabalho. O adaptador
+  JPA mantém lock na inativação e grava colaborador e outbox na mesma transação.
+  As validações HTTP, os DTOs, os status de erro e a política de eventos foram
+  preservados; o formato de e-mail continua validado na interface HTTP.
+- A primeira execução encontrou duas asserções de teste que não consideravam a
+  tradução de exceções do adaptador `@Repository`; foram corrigidas para conferir
+  a causa. `mvn verify` passou com 59 testes em Java 21 e H2 isolado, incluindo
+  rollback por falha da outbox e inativações simultâneas.
+- Em instância própria, foram confirmados os contratos HTTP de criação, busca,
+  inativação, erros e processamento de eventos.
+  PostgreSQL, Java 17 e execução dos roteiros na extensão REST Client não foram
+  verificados. Os procedimentos de revisão documental e endpoints foram
+  aplicados manualmente; a invocação formal das skills não foi realizada.

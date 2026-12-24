@@ -1,8 +1,8 @@
 # Testes manuais em ambiente local isolado, com dados sinteticos.
-# Nao aponte para producao: as requisicoes criam e excluem dados.
+# Nao aponte para producao: as requisicoes criam e inativam dados.
 # Execute os blocos na ordem no REST Client do VS Code; os IDs usam as respostas.
 # Confirme que cada cadastro retornou 201 antes de executar os blocos dependentes.
-# Antes de excluir, confira se o ID resolvido pertence ao colaborador deste teste.
+# Antes de inativar, confira se o ID resolvido pertence ao colaborador deste teste.
 # Troque o e-mail antes de repetir o fluxo em um banco que ainda contenha o registro.
 # Erros retornam JSON com status, error e message.
 
@@ -72,8 +72,14 @@ Content-Type: application/json
   "positionId": {{createPosition.response.body.$.id}}
 }
 
-### Excluir o colaborador criado — esperado: 204; exclusao fisica
+### Inativar o colaborador criado — esperado: 204; registro preservado
 DELETE {{baseUrl}}/employees/{{createEmployee.response.body.$.id}}
 
-### Excluir novamente — esperado: 404, message "Recurso não encontrado."
+### Inativar novamente — esperado: 204; sem nova alteracao de status
 DELETE {{baseUrl}}/employees/{{createEmployee.response.body.$.id}}
+
+### Listar colaboradores apos inativacao — esperado: 200 sem o colaborador inativo
+GET {{baseUrl}}/employees
+
+### Buscar por departamento apos inativacao — esperado: 200 sem o colaborador inativo
+GET {{baseUrl}}/employees/search?department=RH

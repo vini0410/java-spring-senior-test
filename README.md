@@ -6,15 +6,17 @@ Execute os testes com `mvn test`.
 
 ## Organização e estado
 
-O código usa `com.senior`: os cadastros de departamento e cargo possuem domínio,
-caso de uso e porta independentes de frameworks, com adaptadores JPA. Colaboradores usam
-`OrganizationService`, que depende diretamente de JPA, Spring e exceções HTTP.
-O controller está em `interfaces/rest/v1`; o pacote não altera as rotas. Esta é
-uma migração incremental, sem arquitetura hexagonal completa. Veja
+O código usa `com.senior`: os fluxos de departamento, cargo e colaborador têm
+domínio, casos de uso e portas independentes de frameworks, com adaptadores JPA.
+A criação e inativação de colaboradores usam uma porta transacional para manter
+colaborador e evento da outbox no mesmo commit. O controller está em
+`interfaces/rest/v1`; o pacote não altera as rotas. A separação da infraestrutura
+de eventos e outras partes do desenho alvo ainda precisa evoluir. Veja
 [`project_structure.md`](project_structure.md) e [`docs/spec.md`](docs/spec.md).
 
-Docker Compose, Swagger/OpenAPI, migrations e histórico durável ainda não foram
-implementados. Flyway foi escolhido para as migrations futuras; veja o
+Docker Compose, Swagger/OpenAPI e migrations ainda não foram implementados.
+A outbox e o histórico são persistidos no banco configurado, mas o H2 padrão
+é em memória e não sobrevive ao encerramento. Flyway foi escolhido para as migrations futuras; veja o
 [ADR 0001](docs/adr/0001-migrations-flyway.md). O [plano incremental](docs/spec.md#10-plano-proposto-de-desenvolvimento-incremental)
 e o [catálogo de skills](docs/agent-kit/skills-catalog.md) descrevem os próximos
 passos; veja o [diário de uso de IA](AI_USAGE.md) para decisões e verificações.
@@ -52,11 +54,14 @@ No cadastro de cargo, `title` e `level` têm as mesmas regras de obrigatoriedade
 `trim()` e limite de 255 caracteres. Os valores são preservados, sem restrição
 de duplicidade; o retorno `201` contém `id`, `title` e `level`.
 
-`GET /employees` lista colaboradores e `GET /employees/search?department=RH`
+`GET /employees` lista colaboradores ativos e `GET /employees/search?department=RH`
 filtra pelo nome exato do departamento, sem distinguir maiúsculas de minúsculas.
 O colaborador criado recebe `createdAt` e status `ACTIVE`. `DELETE /employees/{id}`
-remove o colaborador e retorna `204`. Dados inválidos retornam `400`, referências ou
-colaboradores inexistentes retornam `404` e e-mail duplicado retorna `409`.
+inativa o colaborador e retorna `204`; repetições também retornam `204` sem
+gerar outro evento. Um ID inexistente retorna `404`. Inativos deixam de aparecer
+nas duas consultas, mas permanecem no banco e seu e-mail continua reservado.
+Dados inválidos retornam `400`, referências inexistentes retornam `404` e
+e-mail duplicado retorna `409`.
 
 Erros tratados pela aplicação retornam JSON com `status`, `error` e `message`,
 sem detalhes da exceção. Por exemplo:
@@ -68,13 +73,14 @@ sem detalhes da exceção. Por exemplo:
 As mensagens padrão incluem `400`: "Requisição inválida.", `404`: "Recurso não
 encontrado.", `409`: "Conflito com os dados existentes." e `500`: "Erro interno
 do servidor.". Outros status têm mensagens genéricas apropriadas. O corpo de
-erro mudou em relação ao baseline anterior; os status existentes foram mantidos.
+erro mudou em relação ao baseline anterior. A repetição da inativação mudou de
+`404` para `204`, conforme a decisão de idempotência.
 
 O arquivo [`employee.http`](employee.http) contém requisições manuais para os
 endpoints de colaboradores e os cadastros necessários. No REST Client do VS Code,
 execute os blocos em ordem: os IDs vêm das respostas dos cadastros anteriores.
-Use um ambiente local isolado e confirme o ID antes de excluir. As requisições
-criam dados e fazem exclusão física.
+Use um ambiente local isolado e confirme o ID antes de inativar. As requisições
+criam e inativam dados.
 [`department.http`](department.http) contém cenários manuais de sucesso e
 validação do cadastro de departamento; os sucessos também criam dados.
 [`position.http`](position.http) exercita o cadastro de cargo e suas validações;
@@ -82,10 +88,38 @@ o cenário de sucesso cria dados.
 [`errors.http`](errors.http) exercita respostas de erro sem criar ou excluir dados;
 o cenário `500` consulta o fallback diretamente, sem simular uma falha interna.
 
-Após o commit da criação, um `EmployeeCreatedEvent` é entregue assincronamente a
-listeners Spring; o listener incluído registra o ID do colaborador. A entrega é
-em memória, sem garantia de persistência ou nova tentativa após falhas. Outros
-listeners podem ser adicionados sem alterar o serviço.
+## Eventos e histórico
+
+Criação e inativação gravam `EmployeeCreatedEvent` ou
+`EmployeeStatusChangedEvent` na outbox na mesma transação do colaborador. Após
+o commit, um agendador local consome eventos e grava `employee_history`; o
+identificador do evento impede duplicação do histórico na reentrega. O payload
+versionado usa colunas e contém ID do colaborador, data e status, sem nome ou
+e-mail. A gravação do histórico e a conclusão do evento compartilham transação.
+O histórico pode ser consultado no banco; ainda não há endpoint para consulta.
+
+O processador usa locks e uma reserva de 30 segundos, recuperável após
+interrupção. Falhas são retentadas após 30 segundos, até três tentativas; depois
+o evento fica `FAILED`. Uma interrupção após reservar também conta como tentativa.
+Eventos processados e histórico não têm limpeza automática. O processamento não
+usa broker e não garante entrega a consumidores externos. Monitoramento e alertas
+ainda não estão implementados; consulte `outbox_events` e os logs operacionais.
+Não há garantia de durabilidade quando se usa o H2 em memória padrão.
+
+Para recuperar um evento `FAILED`, em ambiente autorizado e após investigar a
+causa, confirme o banco e o ID do evento, interrompa os processadores e faça
+backup antes de executar a alteração controlada. O seguinte comando foi testado
+com H2 isolado; sua execução em PostgreSQL ainda precisa ser validada:
+
+```sql
+UPDATE outbox_events
+SET state = 'PENDING', attempts = 0, next_attempt_at = CURRENT_TIMESTAMP, lease_token = NULL
+WHERE event_id = '<id-do-evento>' AND state = 'FAILED';
+```
+
+Confirme que somente a linha esperada foi alterada e retome o processador. A
+aplicação não oferece autenticação, endpoint administrativo ou operação de
+recuperação automatizada.
 
 ## Logs de chamadas
 

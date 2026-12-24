@@ -1,5 +1,6 @@
 package com.senior.infrastructure.web;
 
+import com.senior.application.employee.interfaces.EmployeeResourceNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpStatus;
@@ -10,6 +11,9 @@ public final class ApiErrors {
     private ApiErrors() {}
 
     public static int status(Throwable failure) {
+        if (failure instanceof EmployeeResourceNotFoundException) {
+            return 404;
+        }
         if (failure instanceof DataIntegrityViolationException) {
             return 409;
         }

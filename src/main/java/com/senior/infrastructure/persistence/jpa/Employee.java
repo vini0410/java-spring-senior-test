@@ -1,8 +1,7 @@
 package com.senior.infrastructure.persistence.jpa;
 
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-
+import com.senior.domain.employee.EmployeeStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,8 +17,6 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "employees")
 public class Employee {
-    public enum Status { ACTIVE }
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -37,17 +34,17 @@ public class Employee {
     private Instant createdAt;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private Status status;
+    private EmployeeStatus status;
 
     protected Employee() {}
 
-    public Employee(String name, String email, Department department, Position position) {
-        this.name = name;
-        this.email = email;
+    Employee(com.senior.domain.employee.Employee employee, Department department, Position position) {
+        this.name = employee.name();
+        this.email = employee.email();
         this.department = department;
         this.position = position;
-        this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        this.status = Status.ACTIVE;
+        this.createdAt = employee.createdAt();
+        this.status = employee.status();
     }
 
     public Long getId() { return id; }
@@ -56,5 +53,9 @@ public class Employee {
     public Department getDepartment() { return department; }
     public Position getPosition() { return position; }
     public Instant getCreatedAt() { return createdAt; }
-    public Status getStatus() { return status; }
+    public EmployeeStatus getStatus() { return status; }
+
+    void updateStatus(EmployeeStatus status) {
+        this.status = status;
+    }
 }

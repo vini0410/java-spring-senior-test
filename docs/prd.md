@@ -32,8 +32,7 @@ antes de expor a API fora de um ambiente controlado.
 
 1. Criar e listar colaboradores.
 2. Pesquisar colaboradores pelo departamento.
-3. Remover ou inativar um colaborador conforme a decisão de ciclo de vida ainda
-   pendente.
+3. Inativar logicamente um colaborador, preservando seu registro e histórico.
 4. Cadastrar departamentos e cargos.
 5. Publicar `EmployeeCreatedEvent` ao criar um colaborador e
    `EmployeeStatusChangedEvent` ao alterar seu status.
@@ -44,10 +43,10 @@ antes de expor a API fora de um ambiente controlado.
 
 | Método | Rota | Resultado esperado |
 | --- | --- | --- |
-| `GET` | `/employees` | Lista colaboradores |
+| `GET` | `/employees` | Lista colaboradores ativos |
 | `POST` | `/employees` | Cria colaborador |
-| `DELETE` | `/employees/{id}` | Remove/inativa; semântica a confirmar |
-| `GET` | `/employees/search?department=RH` | Pesquisa por departamento |
+| `DELETE` | `/employees/{id}` | Inativação lógica idempotente |
+| `GET` | `/employees/search?department=RH` | Pesquisa ativos por departamento |
 | `POST` | `/departments` | Cria departamento |
 | `POST` | `/positions` | Cria cargo |
 
@@ -82,7 +81,8 @@ antes de expor a API fora de um ambiente controlado.
 
 - Autenticação, autorização e identidade do ator: definir antes de qualquer
   exposição externa.
-- Retenção legal do histórico, política de anonimização e prazo de retenção.
+- Retenção legal do histórico e política de anonimização; retenção por tempo
+  indeterminado foi aprovada para a V1, sem definir política legal definitiva.
 - Regras de alteração/exclusão de departamento e cargo.
-- Semântica definitiva de `DELETE /employees/{id}` e transições de status.
-- Garantia operacional de entrega, retries e alertas de eventos.
+- Garantia operacional e alertas dos eventos; a estratégia de outbox e o
+  limite de tentativas estão no [ADR 0002](adr/0002-ciclo-vida-e-outbox.md).
