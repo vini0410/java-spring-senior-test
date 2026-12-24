@@ -21,6 +21,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 ├── AGENTS.md
 ├── AI_USAGE.md
 ├── README.md
+├── department.http           # requisições manuais de departamentos
 ├── employee.http             # requisições manuais de colaboradores
 ├── pom.xml
 ├── project_structure.md
@@ -33,9 +34,13 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
     ├── main/
     │   ├── java/com/senior/
     │   │   ├── OrganizationApplication.java
-    │   │   ├── application/employee/OrganizationService.java
+    │   │   ├── application/department/interfaces/ # portas
+    │   │   ├── application/department/impl/       # caso de uso
+    │   │   ├── application/employee/impl/OrganizationService.java
+    │   │   ├── domain/department/     # modelo e invariantes
     │   │   ├── domain/employee/EmployeeCreatedEvent.java
     │   │   ├── infrastructure/
+    │   │   │   ├── configuration/DepartmentConfiguration.java
     │   │   │   ├── events/consumer/EmployeeEventListener.java
     │   │   │   └── persistence/jpa/  # entidades e repositórios JPA
     │   │   └── interfaces/rest/v1/OrganizationController.java
@@ -43,8 +48,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
     │       ├── application.properties
     │       ├── application-local.properties
     │       └── application-prod.properties
-    └── test/java/com/senior/
-        └── OrganizationIntegrationTest.java
+    └── test/java/com/senior/       # domínio, aplicação e integração
 ```
 
 O código atual é um baseline Spring Boot funcional, reorganizado em pacotes por
@@ -93,11 +97,12 @@ src/main/java/com/senior/
 - Entidades JPA não são contratos públicos da API.
 
 No estado atual, as entidades anotadas com JPA e seus repositórios estão em
-`infrastructure/persistence/jpa`, não no domínio. O serviço de aplicação ainda
-depende diretamente desses tipos, de Spring e de exceções HTTP; as portas e os
-adaptadores independentes são trabalho futuro. O controller delega cadastros ao
-serviço e retorna representações, sem expor entidades JPA. O caminho Java
-`rest/v1` organiza o código e não altera as rotas HTTP existentes.
+`infrastructure/persistence/jpa`, não no domínio. O cadastro de departamento
+usa caso de uso e porta independentes de frameworks, implementada por adaptador
+JPA; a transação está no adaptador. O serviço de colaboradores e cargos ainda
+depende diretamente de JPA, Spring e exceções HTTP. O controller retorna
+representações, sem expor entidades JPA. O caminho Java `rest/v1` organiza o
+código e não altera as rotas HTTP existentes.
 
 Destino das migrations: `src/main/resources/db/migration/`. PostgreSQL é alvo
 para persistência durável; H2 pode permanecer para inicialização local. Flyway foi

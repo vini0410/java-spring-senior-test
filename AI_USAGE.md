@@ -343,3 +343,32 @@ antes de virarem comportamento.
 - O relatório existente do Maven registra quatro testes aprovados em H2; não
   houve nova execução da suíte nesta etapa documental. Os links locais dos
   documentos revisados e `git diff --check` passaram.
+
+## 21. Primeiro fluxo: cadastro de departamento — 2026-12-23
+
+- A pedido da pessoa responsável, o primeiro fluxo do plano foi implementado:
+  domínio e invariantes sem framework, porta de entrada, caso de uso, porta de
+  persistência e adaptador JPA transacional. `POST /departments` mantém o DTO
+  e as validações HTTP; os demais fluxos continuam no serviço existente.
+- Foram adicionados testes de domínio, aplicação e integração, além de
+  `department.http`. README, spec e mapa foram atualizados. Não foram
+  implementadas migrations, unicidade ou normalização de departamento.
+- O baseline anterior passou com quatro testes em H2 usando Java 27. Após as mudanças,
+  `mvn verify` passou com 17 testes usando Java 21 e H2 em memória isolado,
+  configurado explicitamente com perfil `local` e `create-drop`. Java 17 em
+  execução não foi verificado. `jdeps` mostrou que as classes compiladas de
+  domínio e aplicação do fluxo dependem apenas do domínio e da biblioteca Java.
+- O endpoint anterior e o atual foram executados em instâncias próprias com H2
+  isolado e comparados em dez cenários: sucesso, duplicação, espaços Unicode,
+  limites, campos ausentes e em branco. Os resultados coincidiram nesses casos.
+  Um script temporário também executou os quatro blocos de `department.http`
+  e os dez de `employee.http`; todos os status esperados passaram. A substituição
+  de referências foi simulada e a extensão REST Client não foi executada.
+- Na primeira versão, o domínio usava `isBlank()`, mas o validador HTTP existente
+  usa `trim()`, com comportamento diferente para alguns espaços Unicode. O
+  domínio foi alinhado ao baseline e recebeu testes de regressão. O primeiro
+  exemplo manual de 256 caracteres tinha apenas 248; foi corrigido e revalidado.
+- As ferramentas de invocação não encontraram `testes-endpoints` nem
+  `revisao-documentacao` nesta sessão. Seus procedimentos foram aplicados
+  manualmente; isso não comprova a invocação formal nem os cenários de avaliação
+  das skills. Swagger, PostgreSQL e migrations continuam não verificados.

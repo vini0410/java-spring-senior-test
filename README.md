@@ -6,11 +6,11 @@ Execute os testes com `mvn test`.
 
 ## Organização e estado
 
-O código usa `com.senior`: o evento de criação está em `domain/employee`, a
-orquestração em `application/employee`, JPA e o listener em `infrastructure` e
-o controller em `interfaces/rest/v1`. O sufixo do pacote não altera as rotas.
-Esta é uma migração incremental: o serviço ainda depende diretamente de JPA,
-Spring e exceções HTTP; portas e adaptadores estão pendentes. Veja
+O código usa `com.senior`: o cadastro de departamento possui domínio, caso de uso
+e porta independentes de frameworks, com adaptador JPA. O restante ainda usa
+`OrganizationService`, que depende diretamente de JPA, Spring e exceções HTTP.
+O controller está em `interfaces/rest/v1`; o pacote não altera as rotas. Esta é
+uma migração incremental, sem arquitetura hexagonal completa. Veja
 [`project_structure.md`](project_structure.md) e [`docs/spec.md`](docs/spec.md).
 
 Docker Compose, Swagger/OpenAPI, migrations e histórico durável ainda não foram
@@ -43,6 +43,11 @@ Todas as requisições POST usam JSON e retornam `201` com o objeto criado:
 | `POST /positions` | `{"title":"Analista","level":"Sênior"}` |
 | `POST /employees` | `{"name":"Ana","email":"ana@example.com","departmentId":1,"positionId":1}` |
 
+No cadastro de departamento, `name` e `costCenterCode` são obrigatórios, não
+podem estar vazios após `String.trim()` e têm limite de 255 caracteres cada.
+Os valores não são normalizados antes de salvar. O retorno `201` contém `id`,
+`name` e `costCenterCode`; entrada inválida retorna `400`.
+
 `GET /employees` lista colaboradores e `GET /employees/search?department=RH`
 filtra pelo nome exato do departamento, sem distinguir maiúsculas de minúsculas.
 O colaborador criado recebe `createdAt` e status `ACTIVE`. `DELETE /employees/{id}`
@@ -54,6 +59,8 @@ endpoints de colaboradores e os cadastros necessários. No REST Client do VS Cod
 execute os blocos em ordem: os IDs vêm das respostas dos cadastros anteriores.
 Use um ambiente local isolado e confirme o ID antes de excluir. As requisições
 criam dados e fazem exclusão física.
+[`department.http`](department.http) contém cenários manuais de sucesso e
+validação do cadastro de departamento; os sucessos também criam dados.
 
 Após o commit da criação, um `EmployeeCreatedEvent` é entregue assincronamente a
 listeners Spring; o listener incluído registra o ID do colaborador. A entrega é

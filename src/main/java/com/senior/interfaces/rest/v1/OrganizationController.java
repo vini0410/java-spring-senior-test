@@ -2,7 +2,9 @@ package com.senior.interfaces.rest.v1;
 
 import java.util.List;
 
-import com.senior.application.employee.OrganizationService;
+import com.senior.application.department.interfaces.CreateDepartment;
+import com.senior.application.employee.impl.OrganizationService;
+import com.senior.domain.department.Department;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -24,9 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class OrganizationController {
     private final OrganizationService service;
+    private final CreateDepartment createDepartment;
 
-    OrganizationController(OrganizationService service) {
+    OrganizationController(OrganizationService service, CreateDepartment createDepartment) {
         this.service = service;
+        this.createDepartment = createDepartment;
     }
 
     record EmployeeRequest(@NotBlank @Size(max = 255) String name,
@@ -35,6 +39,7 @@ class OrganizationController {
                            @NotNull @Positive Long positionId) {}
     record DepartmentRequest(@NotBlank @Size(max = 255) String name,
                              @NotBlank @Size(max = 255) String costCenterCode) {}
+    record DepartmentResponse(Long id, String name, String costCenterCode) {}
     record PositionRequest(@NotBlank @Size(max = 255) String title,
                            @NotBlank @Size(max = 255) String level) {}
 
@@ -61,9 +66,10 @@ class OrganizationController {
     }
 
     @PostMapping("/departments")
-    ResponseEntity<OrganizationService.DepartmentView> createDepartment(@Valid @RequestBody DepartmentRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(service.createDepartment(request.name(), request.costCenterCode()));
+    ResponseEntity<DepartmentResponse> createDepartment(@Valid @RequestBody DepartmentRequest request) {
+        Department department = createDepartment.create(request.name(), request.costCenterCode());
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                new DepartmentResponse(department.id(), department.name(), department.costCenterCode()));
     }
 
     @PostMapping("/positions")
