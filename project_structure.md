@@ -23,6 +23,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 ├── README.md
 ├── department.http           # requisições manuais de departamentos
 ├── employee.http             # requisições manuais de colaboradores
+├── errors.http               # requisições manuais de erros HTTP
 ├── pom.xml
 ├── project_structure.md
 ├── docs/
@@ -42,12 +43,15 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
     │   │   ├── infrastructure/
     │   │   │   ├── configuration/DepartmentConfiguration.java
     │   │   │   ├── events/consumer/EmployeeEventListener.java
+    │   │   │   ├── logging/          # eventos JSON e filtro de erros HTTP
+    │   │   │   ├── web/              # respostas padronizadas de erro
     │   │   │   └── persistence/jpa/  # entidades e repositórios JPA
     │   │   └── interfaces/rest/v1/OrganizationController.java
     │   └── resources/
     │       ├── application.properties
     │       ├── application-local.properties
-    │       └── application-prod.properties
+    │       ├── application-prod.properties
+    │       └── logback-spring.xml    # saída JSON e proteção de logs de framework
     └── test/java/com/senior/       # domínio, aplicação e integração
 ```
 

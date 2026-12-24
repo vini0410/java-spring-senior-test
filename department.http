@@ -1,6 +1,7 @@
 # Testes manuais em ambiente local isolado, com dados sinteticos.
 # As requisicoes de sucesso criam departamentos e nao fazem limpeza.
 # Execute os blocos no REST Client do VS Code; nao aponte para producao.
+# Erros retornam JSON com status, error e message.
 
 @baseUrl = http://localhost:8080
 @longNamePart = 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
@@ -15,7 +16,7 @@ Content-Type: application/json
   "costCenterCode": "MANUAL-001"
 }
 
-### Criar sem nome — esperado: 400
+### Criar sem nome — esperado: 400, message "Requisição inválida."
 POST {{baseUrl}}/departments
 Content-Type: application/json
 
@@ -23,7 +24,7 @@ Content-Type: application/json
   "costCenterCode": "MANUAL-001"
 }
 
-### Criar com codigo em branco — esperado: 400
+### Criar com codigo em branco — esperado: 400, message "Requisição inválida."
 POST {{baseUrl}}/departments
 Content-Type: application/json
 
@@ -32,7 +33,7 @@ Content-Type: application/json
   "costCenterCode": " "
 }
 
-### Criar com nome de 256 caracteres — esperado: 400
+### Criar com nome de 256 caracteres — esperado: 400, message "Requisição inválida."
 POST {{baseUrl}}/departments
 Content-Type: application/json
 
