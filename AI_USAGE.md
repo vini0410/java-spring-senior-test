@@ -485,6 +485,16 @@ antes de virarem comportamento.
   verificados. Os procedimentos de revisão documental e endpoints foram
   aplicados manualmente; a invocação formal das skills não foi realizada.
 
+### Prompts e correção de roteiro registrados
+
+Dois pedidos literais e as verificações disponíveis estão em
+[`docs/ai-sessions/2026-12-23-endpoints.md`](docs/ai-sessions/2026-12-23-endpoints.md):
+criação de `employee.http` e substituição dos IDs por referências às respostas.
+Os dois produziram alterações e passaram pela simulação registrada nas seções
+17 e 18; a extensão REST Client não foi executada. A segunda instrução corrigiu
+o fluxo, mas não há evidência suficiente para chamá-la de reescrita integral de
+um prompt falho. Esse requisito do diário continua pendente.
+
 ## 27. Organização da persistência JPA — 2026-12-23
 
 - As entidades, interfaces de repositório Spring Data e adaptadores das portas
@@ -542,3 +552,111 @@ antes de virarem comportamento.
   de Docker e migrations, comparando configuração, schema e documentos. Foram
   corrigidas referências desatualizadas; OpenAPI continua indisponível e a
   revisão não substitui testes ou aprovação humana.
+
+## 30. Swagger/OpenAPI — 2026-12-23
+
+- Adicionado springdoc para Spring Boot 3.5, com documentação das seis rotas
+  de negócio, schemas e respostas principais. A interface Swagger e os
+  documentos JSON/YAML estão disponíveis sem autenticação; não se deve expor a
+  aplicação fora de ambiente controlado.
+- As skills `testes-endpoints` e `revisao-documentacao` foram invocadas. O
+  roteiro `openapi.http` consulta os três endpoints de documentação sem escrita.
+  Dois testes de integração com MockMvc e H2 isolado passaram. Os três URLs
+  também retornaram `200` por HTTP em servidor próprio e H2 isolado, com os
+  mesmos cabeçalhos do roteiro; a extensão REST Client não foi executada.
+- Na primeira verificação dos schemas de sucesso, a mídia gerada não era
+  `application/json`; foram declarados explicitamente os schemas JSON nas
+  respostas e o teste passou. As skills não substituem revisão humana.
+
+## 31. Saúde com Actuator — 2026-12-23
+
+- Adicionado Spring Boot Actuator, expondo somente `/actuator/health` e sem
+  detalhes dos componentes. Como não há autenticação, esse endpoint requer
+  proteção antes de exposição fora de ambiente controlado. `actuator.http`
+  fornece uma consulta manual sem escrita.
+- Dois testes com MockMvc verificaram saúde e ausência de exposição de `env`.
+  A consulta HTTP em instância própria e H2 isolado retornou `200` e `UP` com
+  o cabeçalho do roteiro; a extensão REST Client não foi executada.
+
+## 32. Testcontainers, cobertura e CI — 2026-12-23
+
+- Adicionados testes de migration e fluxo de colaborador/outbox em PostgreSQL
+  descartável via Testcontainers. Sem runtime Docker compatível, os dois testes
+  são marcados como ignorados; o workflow exige que eles executem.
+- JaCoCo gera relatórios em `target/site/jacoco/` durante `mvn verify`. O CI
+  proposto usa Java 17, executa a suíte, confere os testes PostgreSQL e publica
+  o relatório; sua execução no GitHub ainda não foi verificada.
+- O runtime Podman foi disponibilizado por socket temporário separado. Os dois
+  testes Testcontainers passaram com PostgreSQL isolado; em uma verificação
+  sem runtime, ambos foram ignorados como esperado. Nenhum banco iniciado pela
+  pessoa responsável foi utilizado.
+- `mvn verify` com Java 21 passou com 68 testes, incluindo os dois PostgreSQL,
+  sem ignorados. O relatório JaCoCo registrou 95,68% de linhas e 79,33% de
+  branches; não há limiar automático configurado. O YAML do workflow foi
+  analisado, mas `actionlint`, execução no GitHub e Java 17 não foram verificados.
+- Há um trecho sanitizado de sessão em `docs/ai-sessions/`; ele não é uma
+  exportação integral. A correção de roteiro registrada não comprova um prompt
+  falho reescrito, requisito que permanece pendente.
+
+## 33. Value objects de colaborador — 2026-12-23
+
+- A pessoa responsável decidiu manter a outbox local aprovada no ADR 0002 e
+  começar value objects pelo colaborador, sem acrescentar regras de negócio.
+- `EmployeeName`, `Email`, `DepartmentId` e `PositionId` passaram a compor o
+  modelo de colaborador. Mantêm as validações anteriores, incluindo texto sem
+  normalização e IDs positivos; a validação de formato de e-mail segue no HTTP.
+  A persistência e os DTOs convertem os valores nas fronteiras.
+- `mvn verify` com Java 21, H2 isolado e PostgreSQL descartável via
+  Testcontainers passou com 70 testes, sem ignorados. O relatório final JaCoCo
+  registrou 95,81% de linhas e 80,31% de branches; o CI no GitHub e Java 17
+  continuam não verificados.
+
+## 34. Escopo da entrega — 2026-12-24
+
+- A pessoa responsável esclareceu que a aplicação não será executada em
+  produção real e dispensou, para a entrega, autenticação/autorização, alertas,
+  migração de dados legados e definições adicionais de paginação, busca ou
+  política de e-mail. As regras já implementadas não foram alteradas.
+- PRD, spec, ADRs, README e mapa foram ajustados para distinguir os itens fora
+  do escopo dos pontos de validação. Os avisos sobre ausência de autenticação,
+  dados reais e bancos existentes continuam aplicáveis.
+- Permanecem a validação do Compose com aplicação e banco e do CI, evidências
+  sanitizadas e o prompt falho reescrito, além da incerteza sobre aceitação da
+  outbox local frente às tecnologias citadas no enunciado. A skill
+  `revisao-documentacao` foi invocada para conferir a coerência da atualização;
+  o arquivo original de requisitos não estava disponível para nova consulta.
+- Um subagente de busca localizou o consumo dos eventos: o processador chama
+  diretamente o consumidor local, grava logs e não implementa publicação externa.
+  Cenários reproduzíveis de avaliação das skills e um diagrama de arquitetura
+  permanecem como diferenciais não comprovados ou não encontrados.
+- A revisão considerou mudanças rastreadas não staged e arquivos não rastreados;
+  não havia alterações staged nem conflitos. `git diff --check` passou; testes
+  da aplicação não foram repetidos para esta atualização documental. A consulta
+  de visibilidade do repositório com `gh` falhou por falta de autenticação.
+
+## 35. Escopo da entrega e continuidade das pendências — 2026-12-24
+
+- A pessoa responsável esclareceu que o escopo da entrega foi definido e os PRs
+  organizados. Os pontos reunidos na seção 8 de `docs/spec.md` são a sequência
+  de continuidade do trabalho, não uma pausa das pendências; devem ser tratados
+  após a organização dos PRs, distinguindo requisitos, validações e diferenciais.
+- A skill `revisao-documentacao` foi invocada para verificar o registro contra
+  o README, a spec, o PRD, os ADRs e o histórico de verificações existente.
+  Nenhum resultado de teste novo foi presumido.
+- A skill `pr-stack` foi consultada para planejar a possível separação em PRs
+  dependentes. A inspeção local encontrou alterações não commitadas e uma branch
+  publicada; não foram alterados histórico, índice, branches ou PRs. O acesso ao
+  GitHub via `gh` não estava autenticado, portanto o estado remoto não foi
+  confirmado naquela sessão; a organização dos PRs foi esclarecida depois pela
+  pessoa responsável.
+
+## 36. Verificação antes dos commits — 2026-12-24
+
+- A pedido da pessoa responsável, as alterações locais serão agrupadas em
+  commits por assunto. A skill `revisao-documentacao` foi invocada para apoiar
+  a conferência; a revisão não substitui aprovação humana.
+- `mvn -B --no-transfer-progress -Dspring.profiles.active=local
+  '-Dspring.datasource.url=jdbc:h2:mem:commit_validation;DB_CLOSE_DELAY=-1'
+  -Dspring.datasource.username=sa -Dspring.datasource.password= verify` passou
+  com Java 21: 70 testes, sendo dois de PostgreSQL ignorados por ausência de
+  runtime Docker compatível nesta execução. O CI no GitHub não foi executado.

@@ -17,7 +17,8 @@ banco de dados, framework ou broker específico.
 - Operadores responsáveis por executar e observar o serviço.
 
 Autenticação, autorização e identidade do ator ainda precisam ser especificadas
-antes de expor a API fora de um ambiente controlado.
+antes de expor a API fora de um ambiente controlado; sua implementação está
+fora do escopo desta entrega, que não será executada em produção real.
 
 ## 3. Escopo funcional
 
@@ -77,12 +78,13 @@ antes de expor a API fora de um ambiente controlado.
   `ddl-auto=update` em produção.
 - O serviço pode ser iniciado conforme as instruções documentadas.
 
-## 6. Fora do escopo inicial / pendências
+## 6. Fora do escopo desta entrega
 
-- Autenticação, autorização e identidade do ator: definir antes de qualquer
-  exposição externa.
-- Retenção legal do histórico e política de anonimização; retenção por tempo
-  indeterminado foi aprovada para a V1, sem definir política legal definitiva.
-- Regras de alteração/exclusão de departamento e cargo.
-- Garantia operacional e alertas dos eventos; a estratégia de outbox e o
-  limite de tentativas estão no [ADR 0002](adr/0002-ciclo-vida-e-outbox.md).
+- Autenticação, autorização, identidade do ator e alertas operacionais da outbox.
+  A aplicação não deve ser exposta fora de ambiente controlado.
+- Transição de bancos legados, paginação e novas regras de busca ou de
+  unicidade/normalização de e-mail. O comportamento existente permanece descrito
+  no README, sem se tornar uma decisão definitiva de produto.
+- Política legal de retenção e anonimização e regras de alteração/exclusão de
+  departamento e cargo. A retenção por tempo indeterminado na V1 permanece
+  conforme o [ADR 0002](adr/0002-ciclo-vida-e-outbox.md).
