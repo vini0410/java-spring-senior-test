@@ -17,9 +17,10 @@ src/main/java/<package>/
     position/       # agregado e value objects
     audit/          # modelo de histórico, sem dependência de persistência
   application/
-    port/in/        # casos de uso expostos às interfaces
-    port/out/       # persistência, publicação e consulta de histórico
-    employee/       # orquestração dos casos de uso
+    employee/interfaces/  # casos de uso e portas
+    employee/impl/        # orquestração dos casos de uso
+    department/           # interfaces e implementações
+    position/             # interfaces e implementações
   infrastructure/
     persistence/jpa/
     persistence/migration/
@@ -89,9 +90,10 @@ identificador do colaborador, tipo, instante e os dados mínimos para entender a
 mudança. Evitar copiar dados pessoais desnecessários para eventos, logs ou
 histórico.
 
-O mecanismo de mensageria permanece substituível por uma porta de saída. A
-escolha entre Spring Events, Kafka ou RabbitMQ, e o comportamento operacional de
-retry/alerta, depende de decisão registrada em ADR.
+Na implementação atual o consumidor é local e não existe adaptador de broker
+nem porta de publicação externa. A política de tentativas e retenção está no
+[ADR 0002](adr/0002-ciclo-vida-e-outbox.md); alertas e escolha de broker futuro
+permanecem pendentes.
 
 ## 5. Persistência e operação
 
@@ -145,17 +147,18 @@ restritas. Usar valores sintéticos em exemplos e evidências.
 
 ## 8. Decisões em aberto
 
-1. `DELETE /employees/{id}`: remoção física ou inativação lógica? Recomendação
-   inicial: inativar e preservar o histórico, mas o comportamento precisa de
-   confirmação.
-2. Quais transições de status são permitidas e haverá endpoint explícito para
-   inativação?
-3. Qual semântica e paginação são esperadas para a pesquisa por departamento?
-4. Qual política de unicidade e normalização de e-mail será adotada?
-5. Qual broker, estratégia de retry, retenção e observabilidade serão usados?
-6. Quais mecanismos de autenticação/autorização, identidade do ator e política
-   de retenção do histórico serão adotados? A ferramenta de migration escolhida
-   é Flyway; os detalhes operacionais permanecem pendentes.
+1. Qual semântica e paginação definitivas são esperadas para a pesquisa por
+   departamento? A busca atual considera apenas colaboradores ativos.
+2. Qual política de unicidade e normalização de e-mail será adotada? O banco
+   atual mantém a restrição de unicidade também para colaboradores inativos.
+3. Como monitorar falhas e alertar operadores da outbox? Concorrência e
+   recuperação foram testadas em H2, mas não em PostgreSQL.
+4. Quais mecanismos de autenticação/autorização e identidade do ator serão
+   adotados? A ferramenta de migration escolhida é Flyway; os detalhes
+   operacionais permanecem pendentes.
+
+As decisões implementadas de inativação, retry e retenção estão no
+[ADR 0002](adr/0002-ciclo-vida-e-outbox.md).
 
 ## 9. Estado do código observado em 2026-12-23
 
@@ -163,15 +166,15 @@ Os cadastros de departamento e cargo usam modelos e invariantes de domínio,
 casos de uso e portas sem dependência de framework, além de adaptadores JPA
 transacionais. O controller retorna DTOs, preservando os contratos
 `POST /departments` e `POST /positions`; não foram adotadas regras novas de
-unicidade ou normalização para esses cadastros. As rotas de colaboradores usam
-`OrganizationService`, que depende diretamente de JPA, Spring Events e exceções
-HTTP. A arquitetura hexagonal do sistema ainda está incompleta. Os cadastros
-REST retornam representações, não as entidades JPA.
-O colaborador tem apenas o status `ACTIVE`, `DELETE` faz exclusão física, o
-listener Spring apenas registra o evento de criação, não há tabela de histórico
-nem outbox, e o perfil de produção configura `ddl-auto=update`. Esses pontos são
-diferenças entre o baseline e o desenho alvo; não são decisões arquiteturais
-finalizadas.
+unicidade ou normalização para esses cadastros. Colaboradores têm modelo de
+domínio, casos de uso e portas independentes de framework; o adaptador JPA
+implementa consultas e unidade de trabalho transacional. Os endpoints retornam
+DTOs, não entidades JPA. A infraestrutura de eventos e outros detalhes do
+desenho alvo ainda precisam evoluir.
+`DELETE` inativa colaboradores e é idempotente; consultas filtram ativos.
+Criação e inativação gravam eventos em outbox na mesma transação; o consumidor
+local registra histórico com deduplicação por ID. O perfil de produção ainda
+configura `ddl-auto=update`; não há migrations nem validação PostgreSQL.
 
 ## 10. Plano proposto de desenvolvimento incremental
 
@@ -184,8 +187,7 @@ produzir um fluxo executável.
 
 1. **Preparação:** confirmar escopo e decisões que bloqueiam o primeiro fluxo,
    registrar apenas decisões aprovadas em ADR e estabelecer o baseline dos testes
-   e da inicialização. Planejar as migrations Flyway antes de substituir a
-   criação automática do schema.
+   e da inicialização. Planejar migrations Flyway para o schema em produção.
 2. **Primeiro fluxo — proposta: cadastro de departamento:** modelar apenas os
    invariantes confirmados, criar caso de uso e portas, persistência e adaptação
    HTTP de `POST /departments`, sem mudar seu contrato inadvertidamente. Exercer
@@ -193,14 +195,12 @@ produzir um fluxo executável.
    foi implementado nesse recorte e aguarda revisão humana.
 3. **Cargo:** o ciclo de `POST /positions` foi implementado sem adicionar regras
    de negócio ainda não confirmadas e aguarda revisão humana.
-4. **Colaborador:** integrar as referências a departamento e cargo; evoluir
-   criação, listagem e busca. Confirmar política de e-mail e pesquisa antes de
-   alterar suas semânticas. Definir o ciclo de vida antes de mudar `DELETE` ou
-   criar transições de status.
-5. **Eventos e auditoria:** após decisões sobre entrega, persistência, retenção e
-   broker, implementar a solução aprovada, incluindo criação e mudança de status,
-   consumo, histórico, reentrega e idempotência. A outbox é candidata, não uma
-   decisão tomada; Spring Events atual não oferece entrega durável.
+4. **Colaborador:** criação e consultas preservam as referências existentes;
+   inativação e filtros de ativos usam domínio, casos de uso e portas. A unidade
+   de trabalho assegura a mesma transação para a mudança e o evento.
+5. **Eventos e auditoria:** outbox local, consumo, histórico e reentrega
+   idempotente foram implementados e testados em H2; operação, observabilidade e
+   validação PostgreSQL permanecem pendentes.
 6. **Integração e operação:** validar todos os fluxos juntos, migrations em banco
    real de teste, Docker Compose, OpenAPI, observabilidade e segurança conforme
    decisões aprovadas. Executar regressão ponta a ponta e revisão humana antes
@@ -261,8 +261,8 @@ plano não aprova decisões em aberto nem implementa migrations.
    a entidade de banco; adaptar o controller para usar o caso de uso e retornar
    DTOs. Preservar chamadas de colaboradores que dependem de departamento.
 5. **Schema:** implementar migrations Flyway futuramente conforme o ADR 0001.
-   Planejar tanto o banco novo quanto a transição de dados existentes antes de substituir
-   `ddl-auto=update`. Testes locais com H2 podem avançar independentemente, mas
+   Planejar tanto o banco novo quanto a transição de dados existentes antes de
+   remover `ddl-auto=update`. Testes locais com H2 podem avançar independentemente, mas
    não comprovam a migração de PostgreSQL.
 6. **Documentação e revisão:** atualizar contratos e instruções impactados,
    executar a revisão de documentação e registrar evidências no diário. Separar

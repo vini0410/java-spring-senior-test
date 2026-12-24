@@ -38,16 +38,19 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
     │   │   ├── OrganizationApplication.java
     │   │   ├── application/department/interfaces/ # portas
     │   │   ├── application/department/impl/       # caso de uso
-    │   │   ├── application/employee/impl/OrganizationService.java
+    │   │   ├── application/employee/interfaces/ # casos de uso e portas
+    │   │   ├── application/employee/impl/       # serviços
     │   │   ├── application/position/interfaces/ # portas
     │   │   ├── application/position/impl/       # caso de uso
     │   │   ├── domain/department/     # modelo e invariantes
-    │   │   ├── domain/employee/EmployeeCreatedEvent.java
+    │   │   ├── domain/employee/       # status e eventos
     │   │   ├── domain/position/       # modelo e invariantes
     │   │   ├── infrastructure/
     │   │   │   ├── configuration/DepartmentConfiguration.java
+    │   │   │   ├── configuration/EmployeeConfiguration.java
     │   │   │   ├── configuration/PositionConfiguration.java
-    │   │   │   ├── events/consumer/EmployeeEventListener.java
+    │   │   │   ├── events/consumer/  # consumidor e histórico JPA
+    │   │   │   ├── events/outbox/    # outbox e processamento local
     │   │   │   ├── logging/          # eventos JSON e filtro de erros HTTP
     │   │   │   ├── web/              # respostas padronizadas de erro
     │   │   │   └── persistence/jpa/  # entidades e repositórios JPA
@@ -61,11 +64,12 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 ```
 
 O código atual é um baseline Spring Boot funcional, reorganizado em pacotes por
-responsabilidade, mas ainda sem separação hexagonal completa. O perfil local usa
-H2; o perfil de produção configura PostgreSQL e `ddl-auto=update`. Hoje `DELETE` remove o
-registro fisicamente, e o listener de `EmployeeCreatedEvent` apenas registra
-um log. Ainda não há migrations, outbox, histórico persistido nem evento de
-mudança de status.
+responsabilidade, com separação dos fluxos principais e infraestrutura de
+eventos ainda a evoluir. O perfil local usa H2 com `create-drop`; o perfil de
+produção configura PostgreSQL e `ddl-auto=update`. `DELETE`
+inativa o colaborador, e a criação e a inativação gravam eventos na outbox
+transacional para processamento e histórico no banco. Ainda não há migrations;
+o H2 em memória padrão não mantém histórico após o encerramento.
 
 ## 3. Estrutura alvo do código
 
@@ -83,9 +87,9 @@ src/main/java/com/senior/
 │   ├── position/
 │   └── audit/
 ├── application/
-│   ├── port/in/
-│   ├── port/out/
-│   └── employee/
+│   ├── department/{interfaces,impl}/
+│   ├── employee/{interfaces,impl}/
+│   └── position/{interfaces,impl}/
 ├── infrastructure/
 │   ├── persistence/jpa/
 │   ├── persistence/migration/
@@ -106,12 +110,12 @@ src/main/java/com/senior/
 - Entidades JPA não são contratos públicos da API.
 
 No estado atual, as entidades anotadas com JPA e seus repositórios estão em
-`infrastructure/persistence/jpa`, não no domínio. Os cadastros de departamento
-e cargo usam casos de uso e portas independentes de frameworks, implementadas por
-adaptadores JPA; as transações estão nos adaptadores. O serviço de colaboradores ainda
-depende diretamente de JPA, Spring e exceções HTTP. O controller retorna
-representações, sem expor entidades JPA. O caminho Java `rest/v1` organiza o
-código e não altera as rotas HTTP existentes.
+`infrastructure/persistence/jpa`, não no domínio. Os fluxos de departamento,
+cargo e colaborador usam casos de uso e portas independentes de frameworks,
+implementadas por adaptadores JPA. Para colaboradores, a unidade de trabalho
+mantém atualização e outbox na mesma transação e bloqueia a linha durante a
+inativação. O controller retorna DTOs, sem expor entidades JPA. O caminho Java
+`rest/v1` organiza o código e não altera as rotas HTTP existentes.
 
 Destino das migrations: `src/main/resources/db/migration/`. PostgreSQL é alvo
 para persistência durável; H2 pode permanecer para inicialização local. Flyway foi
