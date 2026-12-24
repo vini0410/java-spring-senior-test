@@ -1,5 +1,6 @@
 package com.senior;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.after;
@@ -13,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.senior.application.employee.OrganizationService;
+import com.senior.application.employee.impl.OrganizationService;
 import com.senior.domain.employee.EmployeeCreatedEvent;
 import com.senior.infrastructure.events.consumer.EmployeeEventListener;
 import com.senior.infrastructure.persistence.jpa.Department;
@@ -21,6 +22,7 @@ import com.senior.infrastructure.persistence.jpa.DepartmentRepository;
 import com.senior.infrastructure.persistence.jpa.EmployeeRepository;
 import com.senior.infrastructure.persistence.jpa.Position;
 import com.senior.infrastructure.persistence.jpa.PositionRepository;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +69,56 @@ class OrganizationIntegrationTest {
                 .andExpect(jsonPath("$.title").value("Analista"))
                 .andExpect(jsonPath("$.level").value("Sênior"))
                 .andExpect(jsonPath("$.*", hasSize(3)));
+    }
+
+    @Test
+    void validatesDepartmentFieldsAndPersistsOnlyValidRequests() throws Exception {
+        String maximum = "x".repeat(255);
+        String tooLong = "x".repeat(256);
+        String created = mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("name", maximum, "costCenterCode", maximum))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value(maximum))
+                .andExpect(jsonPath("$.costCenterCode").value(maximum))
+                .andReturn().getResponse().getContentAsString();
+        long id = json.readTree(created).get("id").asLong();
+        Department saved = departments.findById(id).orElseThrow();
+        assertThat(saved.getName()).isEqualTo(maximum);
+        assertThat(saved.getCostCenterCode()).isEqualTo(maximum);
+
+        List<String> invalid = List.of(
+                "{\"costCenterCode\":\"100\"}",
+                "{\"name\":\"RH\"}",
+                "{\"name\":null,\"costCenterCode\":\"100\"}",
+                "{\"name\":\"RH\",\"costCenterCode\":null}",
+                "{\"name\":\" \",\"costCenterCode\":\"100\"}",
+                "{\"name\":\"RH\",\"costCenterCode\":\" \"}",
+                json.writeValueAsString(Map.of("name", tooLong, "costCenterCode", "100")),
+                json.writeValueAsString(Map.of("name", "RH", "costCenterCode", tooLong)));
+        for (String body : invalid) {
+            mvc.perform(post("/departments").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(departments.count()).isEqualTo(1);
+    }
+
+    @Test
+    void allowsDuplicateDepartmentValuesWithoutNormalization() throws Exception {
+        String body = "{\"name\":\" RH \",\"costCenterCode\":\" 100 \"}";
+        long first = create("/departments", body);
+        long second = create("/departments", body);
+
+        assertThat(first).isNotEqualTo(second);
+        assertThat(departments.findById(second).orElseThrow().getName()).isEqualTo(" RH ");
+        assertThat(departments.findById(second).orElseThrow().getCostCenterCode()).isEqualTo(" 100 ");
+    }
+
+    @Test
+    void preservesWhitespaceAcceptedByExistingValidation() throws Exception {
+        String body = json.writeValueAsString(Map.of("name", "\u2003", "costCenterCode", "\u2003"));
+        long id = create("/departments", body);
+
+        assertThat(departments.findById(id).orElseThrow().getName()).isEqualTo("\u2003");
     }
 
     @Test
