@@ -31,9 +31,11 @@ export SPRING_DATASOURCE_PASSWORD='<senha>'
 mvn spring-boot:run
 ```
 
-O perfil `prod` ainda usa `ddl-auto=update` e não está pronto para produção real.
-Antes desse uso, implemente migrations controladas e desative a evolução automática
-do esquema.
+O perfil `prod` usa `ddl-auto=validate`: não cria nem atualiza tabelas e exige um
+schema compatível previamente provisionado. Como as migrations ainda não foram
+implementadas, um banco vazio não inicia a aplicação. O perfil não está pronto
+para produção real e ainda não foi validado com PostgreSQL. O perfil `local`
+continua usando H2 em memória com `create-drop`.
 
 ## API
 
