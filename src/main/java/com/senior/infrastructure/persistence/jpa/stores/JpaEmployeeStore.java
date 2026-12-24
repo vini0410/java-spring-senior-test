@@ -48,7 +48,7 @@ public class JpaEmployeeStore implements EmployeeUnitOfWork, EmployeeQueries {
     }
 
     private static Employee toDomain(com.senior.infrastructure.persistence.jpa.entities.Employee employee) {
-        return new Employee(employee.getId(), employee.getName(), employee.getEmail(),
+        return Employee.fromValues(employee.getId(), employee.getName(), employee.getEmail(),
                 employee.getDepartment().getId(), employee.getPosition().getId(),
                 employee.getCreatedAt(), employee.getStatus());
     }
@@ -67,7 +67,8 @@ public class JpaEmployeeStore implements EmployeeUnitOfWork, EmployeeQueries {
         @Override
         public Employee insert(Employee employee) {
             var entity = new com.senior.infrastructure.persistence.jpa.entities.Employee(employee,
-                    departments.getReferenceById(employee.departmentId()), positions.getReferenceById(employee.positionId()));
+                    departments.getReferenceById(employee.departmentId().value()),
+                    positions.getReferenceById(employee.positionId().value()));
             return toDomain(employees.saveAndFlush(entity));
         }
 

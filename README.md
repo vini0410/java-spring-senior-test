@@ -16,6 +16,10 @@ colaborador e evento da outbox no mesmo commit. O controller está em
 de eventos e outras partes do desenho alvo ainda precisa evoluir. Veja
 [`project_structure.md`](project_structure.md) e [`docs/spec.md`](docs/spec.md).
 
+O domínio de colaboradores usa `EmployeeName`, `Email`, `DepartmentId` e
+`PositionId` como value objects. Eles preservam as regras existentes e não
+normalizam valores; a validação de formato de e-mail continua na interface HTTP.
+
 Swagger/OpenAPI ainda não foi implementado. Há duas opções
 Docker Compose: `compose.db.yaml` inicia somente PostgreSQL para a aplicação
 executada localmente; `compose.yaml` inicia PostgreSQL e a aplicação em

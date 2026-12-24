@@ -38,7 +38,7 @@ class EmployeeServicesTest {
 
     @Test
     void createsActiveEmployeeAndRecordsCreationEvent() {
-        Employee saved = new Employee(7L, "Ana", "ana@example.com", 2L, 3L, NOW, EmployeeStatus.ACTIVE);
+        Employee saved = Employee.fromValues(7L, "Ana", "ana@example.com", 2L, 3L, NOW, EmployeeStatus.ACTIVE);
         when(transaction.insert(any())).thenReturn(saved);
 
         Employee result = new CreateEmployeeService(unitOfWork, clock).create("Ana", "ana@example.com", 2L, 3L);
@@ -64,7 +64,7 @@ class EmployeeServicesTest {
 
     @Test
     void inactivationWritesOneStatusEventAndIsIdempotent() {
-        Employee active = new Employee(7L, "Ana", "ana@example.com", 2L, 3L, NOW, EmployeeStatus.ACTIVE);
+        Employee active = Employee.fromValues(7L, "Ana", "ana@example.com", 2L, 3L, NOW, EmployeeStatus.ACTIVE);
         when(transaction.findForUpdate(7L)).thenReturn(Optional.of(active), Optional.of(active.inactivate()));
         InactivateEmployeeService service = new InactivateEmployeeService(unitOfWork, clock);
 
@@ -90,7 +90,7 @@ class EmployeeServicesTest {
     @Test
     void queriesAreDelegatedWithoutAlteringResults() {
         EmployeeQueries queries = mock(EmployeeQueries.class);
-        Employee employee = new Employee(7L, "Ana", "ana@example.com", 2L, 3L, NOW, EmployeeStatus.ACTIVE);
+        Employee employee = Employee.fromValues(7L, "Ana", "ana@example.com", 2L, 3L, NOW, EmployeeStatus.ACTIVE);
         when(queries.findActive("RH")).thenReturn(List.of(employee));
         assertThat(new FindEmployeesService(queries).list("RH")).containsExactly(employee);
     }
