@@ -1,7 +1,7 @@
 # Especificação — Serviço de Estrutura Organizacional
 
-**Status:** rascunho; decisões pendentes estão na seção 8 e decisões confirmadas
-estão registradas em `docs/adr/`.
+**Status:** rascunho; o escopo e os pontos de validação estão na seção 8 e as
+decisões confirmadas estão registradas em `docs/adr/`.
 **Data:** 2026-12-23
 
 ## 1. Organização arquitetural proposta
@@ -45,9 +45,13 @@ as portas, sem fazer entidades JPA atravessarem a API.
   dentro do agregado de colaborador.
 - Value objects candidatos: `EmployeeId`, `EmployeeName`, `Email`,
   `DepartmentId`, `CostCenterCode`, `PositionId` e `PositionLevel`.
+- Para colaboradores, `EmployeeName`, `Email`, `DepartmentId` e `PositionId`
+  foram implementados sem alterar os contratos HTTP ou as validações anteriores.
+  `Email` valida não-vazio e tamanho no domínio; o formato continua validado na
+  interface HTTP. Os demais candidatos não foram implementados.
 - Um colaborador criado inicia em `ACTIVE`.
-- A política de unicidade/normalização do e-mail e os limites dos campos devem
-  ser definidos na especificação final.
+- Os limites e a unicidade existentes estão no README; definir uma nova
+  política de unicidade ou normalização de e-mail está fora desta entrega.
 
 ## 3. Casos de uso e interface HTTP
 
@@ -56,16 +60,18 @@ departamento, inativar/remover colaborador, criar departamento e criar cargo.
 Controllers validam o contrato de transporte e delegam à aplicação; não contêm
 regras de negócio.
 
-Respostas, códigos HTTP, paginação, ordenação, formato de erros e semântica da
-pesquisa devem ser documentados no contrato OpenAPI. A implementação atual faz
-busca por nome exato de departamento, ignorando maiúsculas/minúsculas; confirmar
-se essa é a semântica esperada antes de estabilizar o contrato.
+O contrato OpenAPI documenta as respostas e os erros principais. A busca atual
+usa o nome exato de departamento, ignorando maiúsculas/minúsculas; não há
+paginação. Definir outra semântica ou acrescentar paginação está fora desta
+entrega, sem mudar o comportamento existente.
 
 Os erros tratados pela aplicação retornam `status`, `error` e `message` em JSON.
 As mensagens são genéricas e compartilhadas com os logs de erro, sem expor
 detalhes da exceção. O README descreve os status principais. Erros após o
 comprometimento da resposta ou fora do controle da aplicação não são garantidos
-nesse formato. OpenAPI ainda não está implementado.
+nesse formato. O springdoc expõe a descrição dos endpoints em `/v3/api-docs`
+e a interface em `/swagger-ui/index.html`, incluindo schemas e respostas
+principais. Ambos estão acessíveis sem autenticação, assim como a API.
 
 ## 4. Eventos e auditoria
 
@@ -92,8 +98,10 @@ histórico.
 
 Na implementação atual o consumidor é local e não existe adaptador de broker
 nem porta de publicação externa. A política de tentativas e retenção está no
-[ADR 0002](adr/0002-ciclo-vida-e-outbox.md); alertas e escolha de broker futuro
-permanecem pendentes.
+[ADR 0002](adr/0002-ciclo-vida-e-outbox.md). Alertas estão fora do escopo e
+broker externo não está previsto na solução atual. A aceitação da outbox local
+frente às tecnologias citadas no enunciado permanece uma questão de conformidade
+a esclarecer.
 
 ## 5. Persistência e operação
 
@@ -112,8 +120,9 @@ permanecem pendentes.
   `ddl-auto=validate`, sem criação ou atualização de schema pelo Hibernate.
   O perfil `local` mantém H2 com `create-drop` e Flyway desativado.
 - A migration inicial destina-se a schema vazio; não há baseline automático ou
-  procedimento aprovado para transição de banco existente. A migration inicial
-  e testes dos fluxos existentes passaram em PostgreSQL isolado.
+  procedimento para transição de banco existente, que está fora desta entrega.
+  A migration inicial e testes dos fluxos existentes passaram em PostgreSQL
+  isolado.
 - Fornecer Dockerfile e dois modos Docker Compose com PostgreSQL: banco isolado
   para aplicação local e banco com aplicação em containers. Implementados,
   com sintaxe Compose validada por `docker compose config`; build e execução
@@ -121,7 +130,10 @@ permanecem pendentes.
 - Os arquivos Compose usam valores padrão locais para conveniência; não são
   credenciais para ambientes compartilhados. Em `prod`, Flyway aplica a
   migration antes de Hibernate validar o schema.
-- Documentar Swagger/OpenAPI, configuração segura de segredos e observabilidade.
+- Manter Swagger/OpenAPI coerente com a API. Actuator expõe somente
+  `/actuator/health`, sem detalhes de componentes e sem autenticação. Controle
+  de acesso e alertas estão fora da entrega; não expor a aplicação fora de
+  ambiente controlado nem usar credenciais de exemplo em ambientes reais.
 - O logger atual registra entrada e saída de controllers e serviços/casos de uso
   Spring em eventos JSON separados, com mascaramento por nome de campos
   conhecidos e mensagens de erro genéricas por status. A implementação e
@@ -137,9 +149,14 @@ permanecem pendentes.
   testes de integração com PostgreSQL local (por exemplo, via Testcontainers),
   incluindo migrations, constraints e repositórios.
 - Testes de eventos para publicação, consumo, reentrega e criação do histórico.
+- Testcontainers exercita migration e fluxo de colaboradores/outbox em
+  PostgreSQL descartável; sem runtime compatível os testes são ignorados.
+  JaCoCo gera relatório em `target/site/jacoco/`; CI verifica que os testes de
+  PostgreSQL não foram ignorados.
 - Testes de API para validação de entrada, respostas e cenários de erro.
-- Automatizar cobertura mínima, regras de dependência entre camadas e análise
-  estática no CI.
+- Limiares automáticos de cobertura, regras de dependência entre camadas e
+  análise estática são melhorias possíveis, não critérios definidos para esta
+  entrega.
 - Manter uma verificação de skills com mudanças de exemplo e critérios
   verificáveis, além dos testes do produto.
 
@@ -155,17 +172,36 @@ Nunca fornecer a modelos dados reais de colaboradores, e-mails pessoais,
 credenciais, tokens, chaves, dumps, logs de produção ou informações internas
 restritas. Usar valores sintéticos em exemplos e evidências.
 
-## 8. Decisões em aberto
+## 8. Escopo e pontos de validação
 
-1. Qual semântica e paginação definitivas são esperadas para a pesquisa por
-   departamento? A busca atual considera apenas colaboradores ativos.
-2. Qual política de unicidade e normalização de e-mail será adotada? O banco
-   atual mantém a restrição de unicidade também para colaboradores inativos.
-3. Como monitorar falhas e alertar operadores da outbox? A suíte foi executada
-   em H2 e PostgreSQL isolado; a operação real permanece pendente.
-4. Quais mecanismos de autenticação/autorização e identidade do ator serão
-   adotados? A ferramenta de migration escolhida é Flyway; os detalhes
-   operacionais permanecem pendentes.
+A pessoa responsável dispensou, para esta entrega, autenticação/autorização,
+alertas, transição de bancos existentes, paginação e definições adicionais de
+busca ou e-mail. Isso não altera as regras já implementadas nem torna a API
+adequada para exposição externa ou dados reais.
+
+Permanecem para validação da entrega: execução do Compose com aplicação e banco,
+evidências sanitizadas e registro factual de um prompt falho reescrito. A
+conformidade da outbox local com as opções de publicação citadas no enunciado
+não está comprovada; manter a implementação foi decidido pela pessoa responsável,
+sem presumir aceitação pelo avaliador. A execução do CI configurado é uma
+verificação de diferencial, não uma exigência de produção.
+
+### Retomar após a organização dos PRs
+
+- **Docker e Compose:** validar o build do Dockerfile e a execução conjunta da
+  aplicação e do PostgreSQL com `compose.yaml`, em ambiente isolado.
+- **Eventos:** esclarecer a aceitação da outbox local frente às tecnologias
+  citadas nos requisitos. A mensageria desacoplada por interfaces é um
+  diferencial ainda não implementado: o processador chama o consumidor local.
+- **Kit de IA:** complementar as evidências sanitizadas e registrar um prompt
+  que falhou e sua reescrita, somente com evidência real. A avaliação
+  reproduzível da qualidade das skills é um diferencial ainda não comprovado.
+- **CI:** o workflow está implementado localmente, mas falta confirmar sua
+  execução no GitHub, incluindo Java 17 e os testes com PostgreSQL. Não depende
+  de deploy.
+- **Entrega e diferenciais:** elaborar o diagrama de arquitetura, confirmar que
+  o repositório de entrega é público e concluir a revisão humana. A visibilidade
+  do repositório ainda não foi confirmada.
 
 As decisões implementadas de inativação, retry e retenção estão no
 [ADR 0002](adr/0002-ciclo-vida-e-outbox.md).
@@ -180,12 +216,14 @@ unicidade ou normalização para esses cadastros. Colaboradores têm modelo de
 domínio, casos de uso e portas independentes de framework; o adaptador JPA
 implementa consultas e unidade de trabalho transacional. Os endpoints retornam
 DTOs, não entidades JPA. A infraestrutura de eventos e outros detalhes do
-desenho alvo ainda precisam evoluir.
+desenho alvo não devem ser presumidos completos: a publicação externa não está
+implementada.
 `DELETE` inativa colaboradores e é idempotente; consultas filtram ativos.
 Criação e inativação gravam eventos em outbox na mesma transação; o consumidor
 local registra histórico com deduplicação por ID. O perfil de produção valida
 o schema sem alterá-lo; a primeira migration e fluxos foram validados em
-PostgreSQL isolado. Transição de banco existente e operação real são pendentes.
+PostgreSQL isolado. Transição de banco existente e operação real estão fora do
+escopo desta entrega.
 
 ## 10. Plano proposto de desenvolvimento incremental
 
@@ -210,8 +248,8 @@ produzir um fluxo executável.
    inativação e filtros de ativos usam domínio, casos de uso e portas. A unidade
    de trabalho assegura a mesma transação para a mudança e o evento.
 5. **Eventos e auditoria:** outbox local, consumo, histórico e reentrega
-   idempotente foram implementados e testados em H2 e PostgreSQL isolados;
-   operação real e observabilidade permanecem pendentes.
+   idempotente foram implementados e testados em H2 e PostgreSQL isolados.
+   Operação real e alertas estão fora do escopo.
 6. **Integração e operação:** validar todos os fluxos juntos, migrations em banco
    real de teste, Docker Compose, OpenAPI, observabilidade e segurança conforme
    decisões aprovadas. Executar regressão ponta a ponta e revisão humana antes
@@ -236,10 +274,8 @@ produzir um fluxo executável.
 - Registrar evidências e lacunas em `AI_USAGE.md`; obter revisão humana. Nenhuma
   etapa autoriza merge automático do PR.
 
-As decisões abertas da seção 8 devem ser resolvidas antes das partes que dependem
-delas, não por suposições do agente. Cobertura sugerida, segurança operacional,
-política de versionamento da API e infraestrutura de testes precisam ser avaliadas
-antes de serem tratadas como garantias.
+Os pontos de validação da seção 8 não devem ser tratados como concluídos sem
+evidência. Melhorias fora do escopo não são requisitos aprovados.
 
 ## 11. Primeiro fluxo proposto: cadastrar departamento
 
@@ -272,8 +308,8 @@ plano não aprova decisões em aberto; migrations foram implementadas posteriorm
    a entidade de banco; adaptar o controller para usar o caso de uso e retornar
    DTOs. Preservar chamadas de colaboradores que dependem de departamento.
 5. **Schema:** a migration Flyway inicial foi adicionada conforme o ADR 0001.
-   A criação em banco vazio foi testada em H2 e PostgreSQL isolados. Planejar
-   separadamente a transição de dados existentes após remover `ddl-auto=update`.
+   A criação em banco vazio foi testada em H2 e PostgreSQL isolados; a transição
+   de dados existentes está fora da entrega.
 6. **Documentação e revisão:** atualizar contratos e instruções impactados,
    executar a revisão de documentação e registrar evidências no diário. Separar
    o que funciona do que ainda depende de decisão ou infraestrutura.
@@ -292,15 +328,14 @@ plano não aprova decisões em aberto; migrations foram implementadas posteriorm
   ao ambiente H2. Executar `mvn verify`,
   iniciar a aplicação localmente, verificar readiness e exercitar o endpoint.
   Registrar testes indisponíveis e seus motivos. A verificação em PostgreSQL
-  isolado complementa H2, mas não substitui a validação operacional da V1.
+  isolado complementa H2, mas não substitui a validação do Compose completo.
 - **Conclusão:** o fluxo só passa para revisão quando código, testes e
   documentação estiverem coerentes, sem alterar decisões pendentes. Não fazer
   merge nem novos commits sem autorização expressa.
 
 Depois, aplicar a mesma sequência ao cadastro de cargo e ao colaborador,
-integrando as referências existentes. Evoluir status, eventos e auditoria somente
-após as decisões listadas na seção 8; por fim, validar o sistema integrado e os
-requisitos operacionais descritos na seção 10.
+integrando as referências existentes. As decisões de status e eventos estão no
+ADR 0002; validar o sistema integrado conforme a seção 10.
 
 ### Validação do banco na V1
 
@@ -309,7 +344,7 @@ requisitos operacionais descritos na seção 10.
    dados ou serviços de produção.
 2. Verificar a criação de um banco vazio por migrations e a aplicação de
    versões seguintes; conferir constraints, relações e fluxos da aplicação.
-   Planejar e testar separadamente a transição de um banco preexistente.
+   A transição de um banco preexistente está fora da entrega.
 3. Confirmar que o perfil `prod` não usa `ddl-auto=update` nem outra criação
    automática de schema. Registrar comandos, resultados e limitações antes de
    considerar a V1 validada.

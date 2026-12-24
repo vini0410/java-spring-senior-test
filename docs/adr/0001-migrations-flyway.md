@@ -1,7 +1,8 @@
 # ADR 0001 — Migrations com Flyway
 
 **Status:** aceita pela pessoa responsável em 2026-12-23. Migration inicial
-implementada e testada em PostgreSQL isolado; transição de banco existente pendente.
+implementada e testada em PostgreSQL isolado; transição de banco existente
+fora do escopo desta entrega.
 
 ## Contexto
 
@@ -26,6 +27,6 @@ Não há baseline automático para schema preexistente.
 - A primeira migration foi testada em PostgreSQL isolado com banco vazio.
   Atualizações futuras também precisarão ser revisadas e testadas; H2 não
   comprova compatibilidade com PostgreSQL.
-- A transição de banco existente, a execução operacional, permissões e estratégia
-  de recuperação ainda precisam ser planejadas antes de uso real. Não presumir
+- A transição de banco existente está fora do escopo desta entrega. Qualquer uso
+  real futuro exigiria planejamento de permissões e recuperação; não presumir
   baseline automático nem alterar dados existentes sem plano validado.

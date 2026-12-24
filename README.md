@@ -73,8 +73,8 @@ Os dados do PostgreSQL são mantidos no volume `postgres-data`.
 Não aponte esta versão para um schema não vazio sem histórico Flyway: a
 inicialização será recusada. Planeje e valide separadamente a transição, com
 backup, antes de alterar dados existentes. A migration inicial e fluxos foram
-testados em PostgreSQL 17 isolado; a transição de dados existentes e operação
-real continuam pendentes.
+testados em PostgreSQL 17 isolado; a transição de dados existentes está fora do
+escopo desta entrega.
 
 Para PostgreSQL, crie o banco e inicie com o perfil `prod`:
 
@@ -176,7 +176,8 @@ interrupção. Falhas são retentadas após 30 segundos, até três tentativas; 
 o evento fica `FAILED`. Uma interrupção após reservar também conta como tentativa.
 Eventos processados e histórico não têm limpeza automática. O processamento não
 usa broker e não garante entrega a consumidores externos. Monitoramento e alertas
-ainda não estão implementados; consulte `outbox_events` e os logs operacionais.
+não estão implementados nem previstos nesta entrega; consulte `outbox_events` e
+os logs operacionais.
 Não há garantia de durabilidade quando se usa o H2 em memória padrão.
 
 Para recuperar um evento `FAILED`, em ambiente autorizado e após investigar a

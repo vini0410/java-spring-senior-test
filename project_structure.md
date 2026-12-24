@@ -17,7 +17,8 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 ```text
 .
 ├── .github/
-│   └── skills/               # revisão de documentação e testes de endpoints
+│   ├── skills/               # revisão de documentação e testes de endpoints
+│   └── workflows/            # validação Maven e relatório de cobertura
 ├── AGENTS.md
 ├── AI_USAGE.md
 ├── README.md
@@ -25,15 +26,18 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 ├── .dockerignore
 ├── compose.db.yaml           # PostgreSQL para aplicação executada localmente
 ├── compose.yaml              # PostgreSQL e aplicação em containers
+├── actuator.http             # consulta de saúde
 ├── department.http           # requisições manuais de departamentos
 ├── employee.http             # requisições manuais de colaboradores
 ├── errors.http               # requisições manuais de erros HTTP
+├── openapi.http              # documentação OpenAPI e Swagger UI
 ├── position.http             # requisições manuais de cargos
 ├── pom.xml
 ├── project_structure.md
 ├── docs/
 │   ├── agent-kit/            # catálogo e cenários de avaliação de skills
 │   ├── adr/                  # decisões arquiteturais confirmadas
+│   ├── ai-sessions/          # evidências sanitizadas de sessões
 │   ├── prd.md                # rascunho inicial
 │   └── spec.md               # desenho alvo e pendências
 └── src/
@@ -78,6 +82,10 @@ produção configura PostgreSQL e `ddl-auto=validate`. `DELETE`
 inativa o colaborador, e a criação e a inativação gravam eventos na outbox
 transacional para processamento e histórico no banco. Há migration inicial Flyway;
 o H2 em memória padrão não mantém histórico após o encerramento.
+O springdoc expõe OpenAPI e Swagger UI sem autenticação; o uso deve permanecer
+em ambiente controlado. O Actuator expõe apenas saúde resumida por padrão.
+Colaboradores usam os value objects `EmployeeName`, `Email`, `DepartmentId` e
+`PositionId`; a validação de formato de e-mail permanece na interface HTTP.
 
 O `Dockerfile` constrói o JAR com Java 17 e o executa em uma imagem JRE como
 usuário não-root. `compose.db.yaml` oferece PostgreSQL para executar a aplicação
@@ -141,7 +149,7 @@ Destino das migrations: `src/main/resources/db/migration/`. PostgreSQL é alvo
 para persistência durável; H2 permanece para inicialização local. Flyway foi
 escolhido no [ADR 0001](docs/adr/0001-migrations-flyway.md), e sua migration
 inicial foi testada em PostgreSQL isolado; a transição de banco existente
-permanece pendente.
+está fora do escopo desta entrega.
 
 ## 4. Domínio e API requeridos
 
@@ -169,11 +177,12 @@ permanece pendente.
   novo status.
 - Consumidores devem gerar logs e atualizar um histórico durável, sem duplicar
   registros em caso de reentrega.
-- Recomendação em análise: gravar outbox na mesma transação da mudança e
-  processá-la de forma assíncrona.
-- Não decidir sem confirmação a semântica de `DELETE`, as transições de status,
-  a retenção de histórico, a busca parcial/exata ou a política de e-mail único.
-  Essas pendências estão detalhadas em `docs/spec.md`.
+- A V1 usa outbox local na mesma transação da mudança e processamento
+  assíncrono, conforme o ADR 0002. A pessoa responsável confirmou sua
+  manutenção nesta etapa.
+- As decisões de inativação e retenção da V1 estão no ADR 0002. A busca e a
+  unicidade de e-mail mantêm o comportamento documentado no README; definir
+  regras adicionais está fora do escopo desta entrega.
 
 ## 5. Documentação
 
@@ -186,7 +195,8 @@ permanece pendente.
 - `AI_USAGE.md`: registro factual do uso de agentes, decisões, intervenções,
   prompts, verificações, limites e métricas conhecidas.
 - `docs/agent-kit/`: catálogo e cenários de avaliação das skills.
-  `docs/ai-sessions/` permanece planejado para sessões exportadas sanitizadas.
+  `docs/ai-sessions/` contém evidência sanitizada em trechos; exportações
+  integrais continuam pendentes.
 - `README.md`: manter arquitetura, build, execução local/Docker, API, Swagger,
   banco padrão, eventos, skills e link para `AI_USAGE.md` atualizados.
 
@@ -258,8 +268,8 @@ daquela decisão.
 ## 8. Evidências e verificações
 
 - Preservar PRs e commits; não alterar histórico publicado.
-- Guardar exportações de sessões em `docs/ai-sessions/` somente após remover
-  dados sensíveis e conferir o conteúdo.
+- Guardar evidências e exportações de sessões em `docs/ai-sessions/` somente
+  após remover dados sensíveis e conferir o conteúdo; indicar se são trechos.
 - Registrar fatos, prompts e intervenções reais; quando custo ou duração forem
   desconhecidos, identificá-los como indisponíveis.
 - Para mudanças no produto, executar verificações Maven adequadas, testes de
@@ -274,7 +284,7 @@ Antes de trabalhar, confirme branch, diretório e `git status`. Preserve altera�
 locais existentes e limite o escopo do commit aos arquivos da tarefa. Leia
 `docs/prd.md`, `docs/spec.md` e `AI_USAGE.md`. Os documentos atuais são rascunhos;
 `docs/adr/` registra a escolha de Flyway. O catálogo e os cenários das skills
-estão em `docs/agent-kit/`; `docs/ai-sessions/` ainda não existe.
+estão em `docs/agent-kit/`; `docs/ai-sessions/` contém evidência sanitizada.
 
-Não caracterizar o serviço por contextos externos ao produto. Descrever
-decisões, requisitos e critérios como os de um serviço destinado a produção.
+Não caracterizar o serviço por contextos externos ao produto. A aplicação
+simula uma configuração `prod` local, mas não será usada em produção real.
