@@ -1,7 +1,7 @@
 # ADR 0002 — Ciclo de vida e entrega de eventos
 
 **Status:** decisões aprovadas pela pessoa responsável e implementadas em
-2026-12-23, com validação em H2; PostgreSQL e operação real pendentes.
+2026-12-23, com testes em H2 e PostgreSQL isolados; operação real pendente.
 
 ## Decisões
 
@@ -29,6 +29,8 @@ banco e broker.
 
 O processador local usa lock pessimista e reserva temporária com token; o
 histórico e a conclusão compartilham uma transação. O README documenta a
-recuperação manual testada em H2. Monitoramento, alertas, migrations e migração
-de dados existentes permanecem pendentes. Não há validação de concorrência ou
-recuperação com PostgreSQL; o perfil `prod` ainda não está pronto para uso real.
+recuperação manual testada em H2 e PostgreSQL isolados. Os testes automatizados
+também exercitaram inativações simultâneas e processamento da outbox em
+PostgreSQL isolado. Monitoramento, alertas, migração de dados existentes e
+validação operacional permanecem pendentes; o perfil `prod` ainda não está
+pronto para uso real.

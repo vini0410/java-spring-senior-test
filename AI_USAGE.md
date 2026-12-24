@@ -500,3 +500,45 @@ antes de virarem comportamento.
 - README, spec e mapa da estrutura foram atualizados. O procedimento da skill
   de revisão documental foi aplicado manualmente; sua invocação formal não foi
   realizada. PostgreSQL, migrations e Java 17 não foram verificados.
+
+## 28. Dockerfile e modos Compose — 2026-12-23
+
+- Foram adicionados um Dockerfile multi-stage com build Java 17 e runtime JRE
+  não-root, um `.dockerignore` e dois arquivos Compose: `compose.db.yaml` para
+  PostgreSQL isolado e `compose.yaml` para banco e aplicação no perfil `prod`.
+- Os arquivos Compose definem volume persistente, porta configurável e
+  verificação de saúde do PostgreSQL antes de iniciar a aplicação. As
+  credenciais padrão são exclusivamente locais e substituíveis por variáveis de
+  ambiente ou `.env` local, ignorado pelo Git.
+- Por escolha da pessoa responsável, esta etapa não inclui Flyway. Como
+  `ddl-auto=validate` não cria schema, ambos os modos dependem de schema
+  provisionado previamente; o Compose completo não inicia com banco vazio.
+- `docker --version` e `docker compose version` responderam, mas o daemon não
+  estava acessível (`permission denied` no socket Docker). `docker compose -f
+  compose.db.yaml config -q`, `docker compose config -q` e `mvn -B verify`
+  passaram; a suíte executou 59 testes sem falhas. Build de imagem e execução
+  dos containers não foram verificados. O Maven foi executado com Java 21;
+  a imagem está configurada para Java 17.
+
+## 29. Migration inicial com Flyway — 2026-12-23
+
+- Adicionadas as dependências Flyway e a migration V1 para departamento, cargo,
+  colaboradores, outbox e histórico, incluindo chaves e restrições dos modelos.
+  Em `prod`, Flyway migra um schema vazio antes de Hibernate validar o schema;
+  o perfil `local` continua com H2 `create-drop` e Flyway desativado.
+- Não há baseline automático nem plano aprovado para bancos preexistentes.
+  Um teste confirmou a recusa de schema não vazio sem histórico em H2 isolado;
+  não foi executada nenhuma operação no banco iniciado pela pessoa responsável.
+- `mvn -B verify` passou com 62 testes em Java 21. As primeiras execuções dos
+  novos testes falharam por consulta ao nome de tabela Flyway sensível a caixa
+  no H2 e depois por dependência da ordem dos testes; foram corrigidas para usar
+  a API Flyway e identificar o registro inserido pelo próprio teste.
+- Em PostgreSQL 17 temporário e isolado via Podman, Flyway criou o schema vazio,
+  uma segunda inicialização não reaplicou a migration e 19 testes existentes de
+  API, concorrência e outbox passaram com o perfil `prod` e Java 21. O container
+  temporário foi encerrado; Docker Compose, Java 17, transição de dados existentes
+  e operação de produção não foram validados nesta etapa.
+- A skill `revisao-documentacao` foi invocada e aplicada às alterações locais
+  de Docker e migrations, comparando configuração, schema e documentos. Foram
+  corrigidas referências desatualizadas; OpenAPI continua indisponível e a
+  revisão não substitui testes ou aprovação humana.

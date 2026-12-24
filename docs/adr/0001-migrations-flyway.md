@@ -1,7 +1,7 @@
 # ADR 0001 — Migrations com Flyway
 
-**Status:** aceita pela pessoa responsável em 2026-12-23. Flyway e scripts ainda
-não implementados; validação de schema configurada no perfil `prod`.
+**Status:** aceita pela pessoa responsável em 2026-12-23. Migration inicial
+implementada e testada em PostgreSQL isolado; transição de banco existente pendente.
 
 ## Contexto
 
@@ -13,8 +13,9 @@ o perfil `prod` será validado com PostgreSQL local isolado.
 ## Decisão
 
 Usar Flyway para migrations versionadas em `src/main/resources/db/migration/`.
-A implementação, dependências e scripts ficam para uma etapa futura. O perfil
-`prod` agora usa `ddl-auto=validate` e requer schema já provisionado.
+O perfil `prod` aplica a primeira migration em schema vazio e usa
+`ddl-auto=validate`; o perfil `local` mantém `create-drop` e desativa Flyway.
+Não há baseline automático para schema preexistente.
 
 ## Alternativas e consequências
 
@@ -22,8 +23,9 @@ A implementação, dependências e scripts ficam para uma etapa futura. O perfil
   favor de scripts SQL versionados com Flyway.
 - **Hibernate `ddl-auto=update`:** era o baseline, mas não registra uma
   sequência de migrations revisáveis e foi removido do perfil `prod`.
-- As migrations precisarão ser revisadas e testadas, incluindo banco vazio e
-  atualizações. H2 não comprova compatibilidade com PostgreSQL.
+- A primeira migration foi testada em PostgreSQL isolado com banco vazio.
+  Atualizações futuras também precisarão ser revisadas e testadas; H2 não
+  comprova compatibilidade com PostgreSQL.
 - A transição de banco existente, a execução operacional, permissões e estratégia
   de recuperação ainda precisam ser planejadas antes de uso real. Não presumir
   baseline automático nem alterar dados existentes sem plano validado.
