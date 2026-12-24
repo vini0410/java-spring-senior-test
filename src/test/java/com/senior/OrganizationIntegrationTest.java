@@ -38,7 +38,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(properties = "outbox.polling.enabled=false")
+@SpringBootTest(properties = {"outbox.polling.enabled=false", "spring.kafka.listener.auto-startup=false"})
 @AutoConfigureMockMvc
 class OrganizationIntegrationTest {
     @Autowired MockMvc mvc;

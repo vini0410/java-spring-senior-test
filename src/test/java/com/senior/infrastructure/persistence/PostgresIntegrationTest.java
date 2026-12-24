@@ -1,6 +1,9 @@
 package com.senior.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.senior.application.employee.interfaces.EmployeeEventPublisher;
 import com.senior.infrastructure.events.outbox.OutboxProcessor;
 import java.time.Instant;
 import org.flywaydb.core.Flyway;
@@ -15,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -27,7 +32,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 @Testcontainers(disabledWithoutDocker = true)
-@SpringBootTest(properties = "outbox.polling.enabled=false")
+@SpringBootTest(properties = {"outbox.polling.enabled=false", "spring.kafka.listener.auto-startup=false"})
 @AutoConfigureMockMvc
 @ActiveProfiles("prod")
 class PostgresIntegrationTest {
@@ -47,6 +52,7 @@ class PostgresIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired Flyway flyway;
     @Autowired OutboxProcessor processor;
+    @MockBean EmployeeEventPublisher publisher;
 
     @Test
     void appliesMigrationAndDoesNotReapplyIt() {
@@ -76,7 +82,8 @@ class PostgresIntegrationTest {
                 String.class, employeeId);
         assertThat(eventIds).hasSize(2);
         eventIds.forEach(id -> processor.process(id, Instant.now().plusSeconds(1)));
-        assertThat(jdbc.queryForObject("select count(*) from employee_history where employee_id = ?",
+        verify(publisher, times(2)).publish(any());
+        assertThat(jdbc.queryForObject("select count(*) from outbox_events where employee_id = ? and state = 'PROCESSED'",
                 Integer.class, employeeId)).isEqualTo(2);
     }
 

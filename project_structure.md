@@ -25,7 +25,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
 ├── Dockerfile
 ├── .dockerignore
 ├── compose.db.yaml           # PostgreSQL para aplicação executada localmente
-├── compose.yaml              # PostgreSQL e aplicação em containers
+├── compose.yaml              # PostgreSQL, Kafka e aplicação em containers
 ├── actuator.http             # consulta de saúde
 ├── department.http           # requisições manuais de departamentos
 ├── employee.http             # requisições manuais de colaboradores
@@ -60,6 +60,7 @@ Decisões ainda abertas não devem ser tratadas como requisitos aprovados.
     │   │   │   ├── configuration/PositionConfiguration.java
     │   │   │   ├── events/consumer/  # consumidor e histórico JPA
     │   │   │   ├── events/outbox/    # outbox e processamento local
+    │   │   │   ├── events/kafka/     # adaptador de publicação e consumo Kafka
     │   │   │   ├── logging/          # eventos JSON e filtro de erros HTTP
     │   │   │   ├── web/              # respostas padronizadas de erro
     │   │   │   └── persistence/jpa/
@@ -81,7 +82,7 @@ responsabilidade, com separação dos fluxos principais e infraestrutura de
 eventos ainda a evoluir. O perfil local usa H2 com `create-drop`; o perfil de
 produção configura PostgreSQL e `ddl-auto=validate`. `DELETE`
 inativa o colaborador, e a criação e a inativação gravam eventos na outbox
-transacional para processamento e histórico no banco. Há migration inicial Flyway;
+transacional para publicação no Kafka e histórico no banco. Há migration inicial Flyway;
 o H2 em memória padrão não mantém histórico após o encerramento.
 O springdoc expõe OpenAPI e Swagger UI sem autenticação; o uso deve permanecer
 em ambiente controlado. O Actuator expõe apenas saúde resumida por padrão.
@@ -90,7 +91,7 @@ Colaboradores usam os value objects `EmployeeName`, `Email`, `DepartmentId` e
 
 O `Dockerfile` constrói o JAR com Java 17 e o executa em uma imagem JRE como
 usuário não-root. `compose.db.yaml` oferece PostgreSQL para executar a aplicação
-localmente; `compose.yaml` conecta os containers da aplicação e do banco. A
+localmente; `compose.yaml` conecta os containers da aplicação, banco e Kafka. A
 aplicação no Compose completo usa o perfil `prod`. Os Compose têm credenciais
 padrão somente para desenvolvimento local e armazenam os dados em volume
 nomeado. No perfil `prod`, Flyway aplica a migration inicial em banco vazio antes
@@ -179,8 +180,8 @@ está fora do escopo desta entrega.
 - Consumidores devem gerar logs e atualizar um histórico durável, sem duplicar
   registros em caso de reentrega.
 - A V1 usa outbox local na mesma transação da mudança e processamento
-  assíncrono, conforme o ADR 0002. A pessoa responsável confirmou sua
-  manutenção nesta etapa.
+  assíncrono. Conforme o ADR 0003, o processamento publica no Kafka e o
+  consumidor de histórico registra os eventos recebidos.
 - As decisões de inativação e retenção da V1 estão no ADR 0002. A busca e a
   unicidade de e-mail mantêm o comportamento documentado no README; definir
   regras adicionais está fora do escopo desta entrega.

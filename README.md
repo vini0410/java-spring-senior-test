@@ -1,17 +1,20 @@
 # Serviço de estrutura organizacional
 
-Java 17, Spring Boot e JPA. Execute localmente com `mvn spring-boot:run`; o perfil
-`local` é o padrão e usa H2 em memória (os dados são perdidos ao parar a aplicação).
+Java 17, Spring Boot, JPA e Kafka. Para execução local, inicie o Kafka com
+`docker compose up -d kafka` e execute `mvn spring-boot:run`; o perfil `local`
+é o padrão e usa H2 em memória (os dados são perdidos ao parar a aplicação).
 Execute os testes com `mvn test`.
 
 `mvn verify` também gera o relatório de cobertura em
 `target/site/jacoco/index.html`. Os testes com Testcontainers iniciam um
-PostgreSQL descartável e exigem um runtime compatível com Docker; quando não
-disponível, são ignorados e isso aparece no resultado do Maven. O CI exige que
-esses testes executem, sem ignorá-los. Nunca configure testes para um banco real.
+PostgreSQL e Kafka descartáveis e exigem um runtime compatível com Docker; quando
+não disponível, são ignorados e isso aparece no resultado do Maven. O CI está
+configurado para exigir esses testes, sem ignorá-los. Nunca configure testes
+para um banco real.
 O checkout do CI configura `GIT_DEFAULT_HASH=sha256`, pois o repositório usa
 objetos Git SHA-256. A [execução do CI no PR 4](https://github.com/vini0410/java-spring-senior-test/actions/runs/51585002560)
-passou com Java 17 e confirmou a execução dos testes PostgreSQL.
+passou com Java 17 e confirmou os testes PostgreSQL da versão anterior à
+integração Kafka; o workflow atualizado ainda precisa passar no GitHub.
 
 ## Organização e estado
 
@@ -30,10 +33,11 @@ O domínio de colaboradores usa `EmployeeName`, `Email`, `DepartmentId` e
 `PositionId` como value objects. Eles preservam as regras existentes e não
 normalizam valores; a validação de formato de e-mail continua na interface HTTP.
 
-Há duas opções Docker Compose: `compose.db.yaml` inicia somente PostgreSQL para a aplicação
-executada localmente; `compose.yaml` inicia PostgreSQL e a aplicação em
-containers, com o perfil `prod`. A outbox e o histórico são persistidos no banco
-configurado, mas o H2 padrão é em memória e não sobrevive ao encerramento.
+Há duas opções Docker Compose: `compose.db.yaml` inicia somente PostgreSQL para
+a aplicação executada localmente; `compose.yaml` inicia PostgreSQL, Kafka e a
+aplicação em containers, com o perfil `prod`. A outbox e o histórico são
+persistidos no banco configurado, mas o H2 padrão é em memória e não sobrevive
+ao encerramento.
 Flyway aplica a migration inicial no perfil `prod`; veja o
 [ADR 0001](docs/adr/0001-migrations-flyway.md). O [plano incremental](docs/spec.md#10-plano-proposto-de-desenvolvimento-incremental)
 e o [catálogo de skills](docs/agent-kit/skills-catalog.md) descrevem os próximos
@@ -46,6 +50,7 @@ export POSTGRES_DB="${POSTGRES_DB:-organization}"
 export POSTGRES_USER="${POSTGRES_USER:-organization}"
 export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-organization_local_only}"
 docker compose -f compose.db.yaml up -d
+docker compose up -d kafka
 export SPRING_PROFILES_ACTIVE=prod
 export DATABASE_URL="jdbc:postgresql://localhost:${POSTGRES_PORT:-5432}/${POSTGRES_DB}"
 export DATABASE_USERNAME="${POSTGRES_USER}"
@@ -61,7 +66,15 @@ docker compose up --build
 
 Ambos os arquivos aceitam `POSTGRES_DB`, `POSTGRES_USER`,
 `POSTGRES_PASSWORD` e `POSTGRES_PORT`; o Compose completo também aceita
-`APP_PORT`. Os valores padrão são apenas para desenvolvimento local e não devem
+`APP_PORT`, `KAFKA_PORT`, `KAFKA_EMPLOYEE_TOPIC` e `KAFKA_CONSUMER_GROUP`.
+Para aplicação no host com porta Kafka personalizada, exporte `KAFKA_PORT` antes
+de iniciar o Kafka e execute
+`export KAFKA_BOOTSTRAP_SERVERS="localhost:${KAFKA_PORT}"` antes da aplicação.
+O Compose conecta a aplicação containerizada a `kafka:9092`. O tópico padrão
+é `employee-events-v1` e o grupo padrão é `employee-history-v1`. O Kafka local
+cria tópicos automaticamente; em outro broker o tópico deve existir ou a
+criação automática deve estar habilitada.
+Os valores padrão são apenas para desenvolvimento local e não devem
 ser usados em ambientes compartilhados ou de produção. A senha pode ser
 definida no ambiente ou em um arquivo `.env` local, ignorado pelo Git.
 Para a aplicação executada diretamente no host, exporte também as mesmas
@@ -70,13 +83,14 @@ variáveis no shell; o arquivo `.env` é lido pelo Compose, mas não pelo Maven.
 Ao iniciar a aplicação com `prod`, Flyway aplica `V1__initial_schema.sql` em
 um schema vazio antes da validação pelo Hibernate. O usuário do banco precisa
 ter permissão de criar e alterar objetos no schema. O Compose aguarda a saúde do
-PostgreSQL, mas não garante por si só que as migrations ou a aplicação iniciem.
-Os dados do PostgreSQL são mantidos no volume `postgres-data`.
+PostgreSQL e do Kafka, mas não garante por si só que as migrations ou a aplicação
+iniciem. Os dados ficam nos volumes `postgres-data` e `kafka-data`.
+Kafka usa um único broker sem autenticação; mantenha-o em ambiente controlado.
 
 O build do Dockerfile e o Compose completo foram validados com Podman rootless
 e uma API compatível com Docker, em projeto e banco descartáveis. A migration,
-um fluxo HTTP e o processamento da outbox foram conferidos; veja os limites
-e resultados em [AI_USAGE.md](AI_USAGE.md#39-validação-do-compose-e-do-ci--2026-12-24).
+um fluxo HTTP e o processamento pelo Kafka foram conferidos; veja os limites
+e resultados em [AI_USAGE.md](AI_USAGE.md).
 
 **Banco existente:** não há baseline automático nem migração de dados legados.
 Não aponte esta versão para um schema não vazio sem histórico Flyway: a
@@ -106,7 +120,8 @@ ambiente controlado. O perfil `local` continua usando H2 em memória com
 `GET /actuator/health` apresenta apenas o estado geral, por exemplo
 `{"status":"UP"}`. É o único endpoint Actuator exposto por padrão; detalhes dos
 componentes não são exibidos. O endpoint não possui autenticação e deve ser
-protegido antes de expor a aplicação fora de ambiente controlado. O arquivo
+protegido antes de expor a aplicação fora de ambiente controlado. `UP` não
+comprova que um evento tenha sido publicado ou consumido. O arquivo
 [`actuator.http`](actuator.http) permite consultá-lo.
 
 ## API
@@ -174,20 +189,30 @@ UI sem alterar dados.
 
 Criação e inativação gravam `EmployeeCreatedEvent` ou
 `EmployeeStatusChangedEvent` na outbox na mesma transação do colaborador. Após
-o commit, um agendador local consome eventos e grava `employee_history`; o
-identificador do evento impede duplicação do histórico na reentrega. O payload
-versionado usa colunas e contém ID do colaborador, data e status, sem nome ou
-e-mail. A gravação do histórico e a conclusão do evento compartilham transação.
-O histórico pode ser consultado no banco; ainda não há endpoint para consulta.
+o commit, o agendador publica os eventos no Kafka por uma porta de aplicação e
+marca `PROCESSED` após a confirmação do broker. Um consumidor Kafka grava
+`employee_history` e confirma o offset após a transação do banco; o identificador
+do evento impede duplicação do histórico na reentrega. A mensagem JSON contém
+`version`, `eventId`, `type`, `employeeId`, `occurredAt`, `previousStatus` e
+`newStatus`, sem nome ou e-mail. O histórico pode ser consultado no banco;
+ainda não há endpoint para consulta.
 
 O processador usa locks e uma reserva de 30 segundos, recuperável após
 interrupção. Falhas são retentadas após 30 segundos, até três tentativas; depois
 o evento fica `FAILED`. Uma interrupção após reservar também conta como tentativa.
-Eventos processados e histórico não têm limpeza automática. O processamento não
-usa broker e não garante entrega a consumidores externos. Monitoramento e alertas
-não estão implementados nem previstos nesta entrega; consulte `outbox_events` e
-os logs operacionais.
-Não há garantia de durabilidade quando se usa o H2 em memória padrão.
+Eventos processados e histórico não têm limpeza automática no banco. `PROCESSED`
+confirma envio ao Kafka, não consumo pelo histórico ou por outros grupos.
+A entrega é pelo menos uma vez; consumidores devem deduplicar por `eventId`.
+A chave é o ID do colaborador, mas concorrência e retry na outbox podem alterar
+a ordem de publicação. Falhas no consumidor são retentadas sem limite: mensagem
+inválida ou erro persistente bloqueia a partição; não há DLQ nem alertas.
+Consulte `outbox_events`, o histórico e os logs operacionais.
+O H2 em memória perde dados ao parar; se os offsets do grupo Kafka forem mantidos,
+reiniciar com H2 vazio não reconstrói automaticamente o histórico. Para replay
+controlado, é necessário planejar outro grupo ou os offsets e conferir a
+retenção do tópico. Eventos já marcados `PROCESSED` pela versão anterior não
+são publicados retroativamente no Kafka; não altere registros existentes sem
+um plano de replay. Veja o [ADR 0003](docs/adr/0003-outbox-kafka.md).
 
 Para recuperar um evento `FAILED`, em ambiente autorizado e após investigar a
 causa, confirme o banco e o ID do evento, interrompa os processadores e faça

@@ -98,12 +98,12 @@ identificador do colaborador, tipo, instante e os dados mínimos para entender a
 mudança. Evitar copiar dados pessoais desnecessários para eventos, logs ou
 histórico.
 
-Na implementação atual o consumidor é local e não existe adaptador de broker
-nem porta de publicação externa. A política de tentativas e retenção está no
-[ADR 0002](adr/0002-ciclo-vida-e-outbox.md). Alertas estão fora do escopo e
-broker externo não está previsto na solução atual. A aceitação da outbox local
-frente às tecnologias citadas no enunciado permanece uma questão de conformidade
-a esclarecer.
+Na implementação atual, o processador usa uma porta de publicação e o adaptador
+Kafka; o consumidor de histórico recebe do tópico, não diretamente da outbox.
+O envio é pelo menos uma vez, com deduplicação por `eventId`. A política de
+tentativas e retenção está no [ADR 0002](adr/0002-ciclo-vida-e-outbox.md);
+Kafka, ordenação e limites estão no [ADR 0003](adr/0003-outbox-kafka.md).
+Alertas e DLQ não estão implementados.
 
 ## 5. Persistência e operação
 
@@ -126,11 +126,11 @@ a esclarecer.
   A migration inicial e testes dos fluxos existentes passaram em PostgreSQL
   isolado.
 - Fornecer Dockerfile e dois modos Docker Compose com PostgreSQL: banco isolado
-  para aplicação local e banco com aplicação em containers. Implementados,
+  para aplicação local e banco, Kafka e aplicação em containers. Implementados,
   com sintaxe Compose validada por `docker compose config`. Build e execução
   do Compose completo foram validados com Podman rootless e API compatível com
-  Docker, incluindo migration e fluxo HTTP em banco descartável; o daemon
-  Docker padrão não foi validado.
+  Docker, incluindo migration, fluxo HTTP e Kafka em recursos descartáveis; o
+  daemon Docker padrão não foi validado.
 - Os arquivos Compose usam valores padrão locais para conveniência; não são
   credenciais para ambientes compartilhados. Em `prod`, Flyway aplica a
   migration antes de Hibernate validar o schema.
@@ -154,12 +154,13 @@ a esclarecer.
   incluindo migrations, constraints e repositórios.
 - Testes de eventos para publicação, consumo, reentrega e criação do histórico.
 - Testcontainers exercita migration e fluxo de colaboradores/outbox em
-  PostgreSQL descartável; sem runtime compatível os testes são ignorados.
+  PostgreSQL e Kafka descartáveis; sem runtime compatível os testes são ignorados.
   JaCoCo gera relatório em `target/site/jacoco/`; CI verifica que os testes de
-  PostgreSQL não foram ignorados. O checkout configura `GIT_DEFAULT_HASH=sha256`
+  PostgreSQL e Kafka não foram ignorados. O checkout configura `GIT_DEFAULT_HASH=sha256`
   para o formato de objetos deste repositório. A
   [execução do CI no PR 4](https://github.com/vini0410/java-spring-senior-test/actions/runs/51585002560)
-  passou com Java 17 e confirmou os testes PostgreSQL.
+  passou com Java 17 e confirmou os testes PostgreSQL da versão anterior ao
+  Kafka. A execução do workflow atualizado no GitHub ainda não foi verificada.
 - Testes de API para validação de entrada, respostas e cenários de erro.
 - Limiares automáticos de cobertura, regras de dependência entre camadas e
   análise estática são melhorias possíveis, não critérios definidos para esta
@@ -187,18 +188,14 @@ busca ou e-mail. Isso não altera as regras já implementadas nem torna a API
 adequada para exposição externa ou dados reais.
 
 Permanecem para validação da entrega: evidências sanitizadas e registro factual
-de um prompt falho reescrito. A conformidade da outbox local com as opções de
-publicação citadas no enunciado
-não está comprovada; manter a implementação foi decidido pela pessoa responsável,
-sem presumir aceitação pelo avaliador. A execução do CI configurado é uma
-verificação de diferencial, não uma exigência de produção. Compose completo e
-CI foram validados conforme descrito nas seções 5 e 6.
+de um prompt falho reescrito. A pessoa responsável aprovou a publicação Kafka,
+uma das tecnologias citadas nos requisitos; a revisão final cabe ao avaliador.
+A execução do CI é uma verificação de diferencial, não uma exigência de
+produção. O Compose atualizado foi validado localmente; o CI atualizado ainda
+precisa ser executado no GitHub.
 
 ### Retomar após a organização dos PRs
 
-- **Eventos:** esclarecer a aceitação da outbox local frente às tecnologias
-  citadas nos requisitos. A mensageria desacoplada por interfaces é um
-  diferencial ainda não implementado: o processador chama o consumidor local.
 - **Kit de IA:** complementar as evidências sanitizadas e registrar um prompt
   que falhou e sua reescrita, somente com evidência real. A avaliação
   reproduzível da qualidade das skills é um diferencial ainda não comprovado.
@@ -208,9 +205,12 @@ CI foram validados conforme descrito nas seções 5 e 6.
   no momento da entrega.
 
 As decisões implementadas de inativação, retry e retenção estão no
-[ADR 0002](adr/0002-ciclo-vida-e-outbox.md).
+[ADR 0002](adr/0002-ciclo-vida-e-outbox.md); a substituição do consumo direto
+por Kafka está no [ADR 0003](adr/0003-outbox-kafka.md).
 
 ## 9. Estado do código observado em 2026-12-23
+
+Esta seção é histórica; a integração Kafka posterior está na seção 4.
 
 Os cadastros de departamento e cargo usam modelos e invariantes de domínio,
 casos de uso e portas sem dependência de framework, além de adaptadores JPA
@@ -251,8 +251,8 @@ produzir um fluxo executável.
 4. **Colaborador:** criação e consultas preservam as referências existentes;
    inativação e filtros de ativos usam domínio, casos de uso e portas. A unidade
    de trabalho assegura a mesma transação para a mudança e o evento.
-5. **Eventos e auditoria:** outbox local, consumo, histórico e reentrega
-   idempotente foram implementados e testados em H2 e PostgreSQL isolados.
+5. **Eventos e auditoria:** outbox, publicação Kafka, histórico e reentrega
+   idempotente foram implementados e testados em ambientes isolados.
    Operação real e alertas estão fora do escopo.
 6. **Integração e operação:** validar todos os fluxos juntos, migrations em banco
    real de teste, Docker Compose, OpenAPI, observabilidade e segurança conforme

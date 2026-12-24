@@ -23,27 +23,31 @@ flowchart LR
     polling["Agendador local"] --> outbox
     polling --> processor["Processador da outbox"]
     processor --> outbox
-    processor --> consumer["Consumidor local"]
+    processor --> publisher["Porta e adaptador Kafka"]
+    publisher --> kafka["Kafka"]
+    kafka --> consumer["Consumidor Kafka"]
     consumer --> history
     flyway["Flyway no perfil prod"] -. "migration inicial" .-> database
 ```
 
 Na criação e na inativação de colaboradores, o adaptador grava a mudança e o
 evento da outbox na mesma transação. Após o commit, o agendador identifica
-eventos elegíveis e chama o processador local. O consumidor grava o histórico;
-essa gravação e a conclusão do evento compartilham uma transação. O processador
-usa reserva, tentativas e deduplicação conforme o
-[ADR 0002](adr/0002-ciclo-vida-e-outbox.md).
+eventos elegíveis e chama o processador, que publica no Kafka antes de concluir
+a outbox. O consumidor grava o histórico em transação separada e confirma o
+offset depois. Reentregas são deduplicadas pelo ID do evento. As reservas e
+tentativas da outbox estão no [ADR 0002](adr/0002-ciclo-vida-e-outbox.md);
+a integração Kafka e seus limites estão no [ADR 0003](adr/0003-outbox-kafka.md).
 
 O perfil `local` usa H2 em memória e não executa Flyway. O perfil `prod` usa
 PostgreSQL, aplica a migration em schema vazio e valida o schema com Hibernate.
-O Compose completo executa a aplicação e o PostgreSQL em containers distintos.
+O Compose completo executa aplicação, PostgreSQL e Kafka em containers distintos.
 Esse perfil é usado para validação local, não para produção real.
 
-Não há broker, porta de publicação externa ou entrega a consumidores externos.
-A aceitação da outbox local frente às tecnologias citadas nos requisitos segue
-em aberto. Swagger/OpenAPI e Actuator estão disponíveis sem autenticação; a API
-não deve ser exposta fora de ambiente controlado.
+Kafka permite consumidores independentes, mas o projeto só implementa o
+consumidor de histórico. A entrega é pelo menos uma vez e não há garantia de
+ordem por colaborador, DLQ ou alertas. Swagger/OpenAPI e Actuator estão
+disponíveis sem autenticação; a API não deve ser exposta fora de ambiente
+controlado.
 
 Referências: [estrutura atual e alvo](../project_structure.md),
 [especificação](spec.md), [operação e API](../README.md) e

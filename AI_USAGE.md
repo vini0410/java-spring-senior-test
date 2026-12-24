@@ -748,3 +748,44 @@ um prompt falho. Esse requisito do diário continua pendente.
 - A revisão documental inclui o novo arquivo e seus vínculos; avaliação
   controlada das skills, exportações integrais sanitizadas e revisão humana
   continuam pendentes.
+
+## 42. Outbox com Kafka — 2026-12-24
+
+- A pessoa responsável autorizou o commit da etapa anterior, criado como
+  `d5832e8`, e aprovou a substituição do consumo direto por Kafka. O
+  [ADR 0003](docs/adr/0003-outbox-kafka.md) registra a decisão e seus limites;
+  o ADR 0002 mantém as demais decisões históricas.
+- O processador da outbox passou a publicar por uma porta de aplicação e um
+  adaptador Spring Kafka. A conclusão da outbox ocorre após confirmação do
+  broker; o consumidor grava o histórico em transação separada e confirma o
+  offset depois. A chave é o ID do colaborador, e o contrato versionado não
+  contém nome ou e-mail. A entrega admite duplicação e não garante ordenação.
+- A primeira execução dos testes da outbox encontrou diferenças de precisão
+  temporal entre o valor sintético e o banco H2; a preparação dos testes foi
+  ajustada para microssegundos. Uma tentativa inicial de simular falha com
+  spy do repositório não recuperou o consumo; foi substituída por uma
+  constraint temporária no PostgreSQL descartável para provocar falha real.
+- `mvn -B --no-transfer-progress verify` com Java 21 e Testcontainers via
+  Podman passou com 75 testes, sem ignorados. Os testes incluíram PostgreSQL,
+  Kafka, falha e reentrega do consumidor e deduplicação. O build da imagem com
+  Java 17 também passou com 75 testes, dos quais três foram ignorados por não
+  haver runtime de containers dentro do build. O CI atualizado, incluindo a
+  exigência do teste Kafka, ainda não foi executado no GitHub.
+- O Compose completo foi construído e exercitado com Podman rootless, portas,
+  tópico, grupo e volumes próprios: saúde, criação, inativação, dois eventos
+  publicados e dois registros de histórico foram confirmados. Uma aplicação
+  temporária no host, com H2 descartável e grupo separado, consumiu os eventos
+  pelo listener exposto do Kafka.
+- Em outro ensaio isolado, Kafka ficou indisponível e a publicação permaneceu
+  pendente. O broker retornou após o limite de três tentativas e o evento ficou
+  `FAILED`; com a aplicação interrompida, a recuperação manual documentada foi
+  aplicada somente ao banco descartável e a publicação e o histórico foram
+  confirmados. Isso não comprova recuperação automática depois do limite.
+- Containers, redes, volumes e imagens dos projetos de teste foram removidos e
+  o socket temporário foi encerrado; o builder compartilhável anterior foi
+  preservado. Uma busca assistida por subagente ajudou a localizar a
+  implementação existente. A skill `revisao-documentacao` foi aplicada aos
+  arquivos rastreados não staged e aos novos arquivos não rastreados; o índice
+  estava vazio. Links locais, sintaxe YAML e Compose e `git diff --check` foram
+  conferidos. A skill não substitui a revisão humana. Nenhum commit foi criado
+  para a refatoração.

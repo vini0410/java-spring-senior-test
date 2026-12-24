@@ -2,6 +2,8 @@
 
 **Status:** decisões aprovadas pela pessoa responsável e implementadas em
 2026-12-23, com testes em H2 e PostgreSQL isolados; operação real fora de escopo.
+Em 2026-12-24, o [ADR 0003](0003-outbox-kafka.md) substituiu a decisão de
+processar sem broker; as demais decisões abaixo permanecem.
 
 ## Decisões
 
